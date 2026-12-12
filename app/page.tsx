@@ -16,7 +16,7 @@ import TerminalSnake from "./TerminalSnake";
 import { Mask, Rise, EASE } from "@/components/ui/Reveal";
 import { useLoaderDone } from "@/lib/loader-ready";
 
-const SkillsGraph = dynamic(() => import("./SkillsGraph"), { ssr: false });
+import RoleCards from "./RoleCards";
 const AgentBuddy = dynamic(() => import("@/components/AgentBuddy"), { ssr: false });
 
 /* ══════════════════════════════════════════════════════════════════
@@ -510,6 +510,10 @@ export default function Home() {
             <Experience />
           </Section>
 
+          <Section id="ai-roles" className="!py-14 md:!py-36">
+            <RoleCards />
+          </Section>
+
           {/* No SectionHead here — this section's heading shares a row
               with the project index, so RecentProjects renders it. */}
           <Section id="projects">
@@ -531,9 +535,6 @@ export default function Home() {
               note="Go · distributed systems · retrieval"
             />
             <Skills />
-            <div className="mt-20">
-              <SkillsGraph />
-            </div>
             <div className="mt-20">
               <TerminalSnake />
             </div>
