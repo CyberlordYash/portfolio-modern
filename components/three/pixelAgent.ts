@@ -1,0 +1,194 @@
+import * as THREE from "three";
+
+/* ══════════════════════════════════════════════════════════════════
+   PIXEL AGENT — the shared character
+
+   Built once on a voxel grid and rendered by two scenes: the hero
+   (Tribar3D), where it assembles out of the impossible triangle, and
+   the companion (AgentBuddy), where it lives on the right edge for the
+   rest of the page. Both use these exact numbers, so the hand-off
+   between the two canvases lines up pixel for pixel.
+
+   Grid axes: x depth (front is +X), y up, z width. The body is a
+   rounded box (a superellipsoid, power 4), kept as a shell only.
+══════════════════════════════════════════════════════════════════ */
+
+export const VS = 0.46; // voxel pitch, world units
+export const VOXEL = 0.9; // voxel size as a share of the pitch — leaves pixel seams
+export const BODY_YAW = -0.5; // turns the face toward the camera, showing one side
+export const LOOK_YAW = 0.3;
+export const BLINK_EVERY = 3.8;
+
+export const ACCENT_ON_LIGHT = "#1A32FF";
+export const ACCENT_ON_DARK = "#687CFF";
+export const INK_ON_LIGHT = "#3A3A41";
+export const INK_ON_DARK = "#FFFFFF";
+
+export const FACE_PX = 0.5;
+export const FACE_PY = 1.0;
+export const FACE_PZ = 0.26;
+
+const GX = 6;
+const GY = 8;
+const GZ = 11;
+const C = { x: (GX - 1) / 2, y: (GY - 1) / 2, z: (GZ - 1) / 2 };
+const SCREEN = { y0: 2, y1: 5, z0: 2, z1: 8 };
+const EYES_Z = [3, 7];
+const EYE_Y = 3;
+
+/** Character height in world units, feet to antenna tip. */
+export const CHAR_H = 10.6 * VS;
+
+/* ── Companion dock ────────────────────────────────────────────────
+   A fixed strip on the right edge. The hero flies the character to
+   DOCK_X/DOCK_Y at BUDDY_PX tall, then the companion takes over. */
+export const STRIP_W = 260;
+export const DOCK_RIGHT = 100; // px from the viewport's right edge to the character's centre
+export const DOCK_Y = 0.7; // share of viewport height
+export const buddyPx = (vw: number) => (vw < 768 ? 78 : 112);
+
+/** Written by the hero every frame, read by the companion. */
+export const agentBus = { hero: 0 };
+
+/** The hero's fade-out and the companion's fade-in, in hero progress. */
+export const HANDOFF = [0.92, 0.96];
+
+export type Kind = "body" | "screen" | "limb" | "arm" | "stem" | "dot";
+export type Voxel = {
+  g: THREE.Vector3; // grid position
+  kind: Kind;
+  face?: [number, number]; // (y, z) on the face screen
+  side?: number; // arm: -1 screen-right, +1 screen-left
+  dot?: number; // thought dot order
+};
+
+function inside(x: number, y: number, z: number) {
+  const f = (v: number, c: number, r: number) => Math.pow(Math.abs((v - c) / r), 4);
+  return f(x, C.x, GX / 2) + f(y, C.y, GY / 2) + f(z, C.z, GZ / 2) <= 1;
+}
+
+export function character(): { voxels: Voxel[]; tip: THREE.Vector3 } {
+  const voxels: Voxel[] = [];
+  const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+  for (let x = 0; x < GX; x++)
+    for (let y = 0; y < GY; y++)
+      for (let z = 0; z < GZ; z++) {
+        if (!inside(x, y, z)) continue;
+        const shell =
+          !inside(x + 1, y, z) || !inside(x - 1, y, z) ||
+          !inside(x, y + 1, z) || !inside(x, y - 1, z) ||
+          !inside(x, y, z + 1) || !inside(x, y, z - 1);
+        if (!shell) continue;
+        const front = !inside(x + 1, y, z);
+        const onScreen =
+          front && y >= SCREEN.y0 && y <= SCREEN.y1 && z >= SCREEN.z0 && z <= SCREEN.z1;
+        voxels.push(
+          onScreen ? { g: v(x, y, z), kind: "screen", face: [y, z] } : { g: v(x, y, z), kind: "body" },
+        );
+      }
+  // Feet.
+  for (const z of [3, 7]) for (const x of [2, 3]) voxels.push({ g: v(x, -1, z), kind: "limb" });
+  // Nub arms, two voxels each.
+  for (const [z, side] of [[-1, -1], [GZ, 1]] as const)
+    for (const y of [2, 3]) voxels.push({ g: v(C.x, y, z), kind: "arm", side });
+  // Antenna stem.
+  voxels.push({ g: v(C.x, GY, C.z), kind: "stem" });
+  // Thought dots, up and to screen-left (+Z) — away from the right edge
+  // the companion lives against.
+  [0, 1, 2].forEach((i) =>
+    voxels.push({ g: v(C.x, GY + 1.2 + i * 0.9, GZ + 0.5 + i * 1.3), kind: "dot", dot: i }),
+  );
+  return { voxels, tip: v(C.x, GY + 1.05, C.z) };
+}
+
+export const toWorld = (g: THREE.Vector3, out: THREE.Vector3) =>
+  out.set((g.x - C.x) * VS, (g.y - C.y - 0.6) * VS, (g.z - C.z) * VS);
+
+/* ── Expressions ───────────────────────────────────────────────────
+   Drawn as lit pixels on the face screen. `dz`/`dy` shift the gaze
+   one pixel (−dz is screen-right); `blink` closes the neutral eyes. */
+export type Expression =
+  | "neutral"
+  | "thinking"
+  | "happy"
+  | "surprised"
+  | "love"
+  | "focused"
+  | "wink"
+  | "sleepy";
+
+export function eyeLit(
+  expr: Expression,
+  y: number,
+  z: number,
+  dz: number,
+  dy: number,
+  blink: boolean,
+) {
+  return EYES_Z.some((ez, e) => {
+    const d = Math.abs(z - ez);
+    switch (expr) {
+      case "happy":
+        return (y === EYE_Y + 1 && z === ez) || (y === EYE_Y && d === 1);
+      case "surprised":
+        return d <= 1 && y >= EYE_Y - 1 && y <= EYE_Y + 1 && !(y === EYE_Y && d === 0);
+      case "love":
+        return (y === EYE_Y + 1 && d === 1) || (y === EYE_Y && d <= 1) || (y === EYE_Y - 1 && d === 0);
+      case "focused":
+        return y === EYE_Y + Math.max(0, dy) && Math.abs(z - (ez + dz)) <= 1;
+      case "sleepy":
+        return y === EYE_Y - 1 && d <= 1;
+      case "wink":
+        if (e === 1) return y === EYE_Y && d <= 1;
+      // falls through: the other eye stays open
+      default: {
+        const cz = ez + dz;
+        const cy = EYE_Y + dy;
+        return z === cz && (blink ? y === cy : y === cy || y === cy + 1);
+      }
+    }
+  });
+}
+
+/* The accent cube's skin: the grainy blue mesh of .flow-panel, painted
+   once into a canvas. */
+export function flowTexture() {
+  const S = 256;
+  const c = document.createElement("canvas");
+  c.width = c.height = S;
+  const g = c.getContext("2d")!;
+  g.fillStyle = "#1A32FF";
+  g.fillRect(0, 0, S, S);
+  const pools: [number, number, number, string][] = [
+    [0.05, 0.0, 0.75, "40,22,170"],
+    [0.95, 0.1, 0.6, "130,150,255"],
+    [0.8, 0.75, 0.6, "80,56,240"],
+    [0.3, 1.05, 0.8, "30,130,255"],
+  ];
+  for (const [x, y, r, rgb] of pools) {
+    const grad = g.createRadialGradient(x * S, y * S, 0, x * S, y * S, r * S);
+    grad.addColorStop(0, `rgba(${rgb},0.95)`);
+    grad.addColorStop(1, `rgba(${rgb},0)`);
+    g.fillStyle = grad;
+    g.fillRect(0, 0, S, S);
+  }
+  const img = g.getImageData(0, 0, S, S);
+  const d = img.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const n = (Math.random() - 0.5) * 34;
+    d[i] += n;
+    d[i + 1] += n;
+    d[i + 2] += n;
+  }
+  g.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+/** Screen axes for the iso camera on (1,1,1). */
+export const SCREEN_RIGHT = new THREE.Vector3(1, 0, -1).normalize();
+export const SCREEN_UP = new THREE.Vector3(-1, 2, -1).normalize();
+export const VIEW_AXIS = new THREE.Vector3(1, 1, 1).normalize();
+export const Y_AXIS = new THREE.Vector3(0, 1, 0);

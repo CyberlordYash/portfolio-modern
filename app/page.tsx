@@ -17,6 +17,7 @@ import { Mask, Rise, EASE } from "@/components/ui/Reveal";
 import { useLoaderDone } from "@/lib/loader-ready";
 
 const SkillsGraph = dynamic(() => import("./SkillsGraph"), { ssr: false });
+const AgentBuddy = dynamic(() => import("@/components/AgentBuddy"), { ssr: false });
 
 /* ══════════════════════════════════════════════════════════════════
    Gone from this file: the fixed WebGL market world, the parametric
@@ -475,6 +476,8 @@ export default function Home() {
         onMenuToggle={() => setMenuOpen((o) => !o)}
       />
       <MobileMenu open={menuOpen} onClose={() => setMenuOpen(false)} />
+      {/* The pixel agent, once the hero hands it off to the right edge. */}
+      <AgentBuddy />
 
       {/* No bottom padding any more — the tab bar that needed it has
           been replaced by an overlay, giving every mobile screen back

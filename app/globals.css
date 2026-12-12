@@ -747,7 +747,7 @@ html,
    disagree on. */
 @media (min-width: 1024px) {
   .mark-offset {
-    transform: translateX(calc(clamp(2.4rem, 13.5vw, 18rem) * -0.6));
+    transform: translateX(calc(clamp(2.4rem, 11.5vw, 15.5rem) * -0.6));
   }
 }
 

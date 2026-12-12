@@ -266,7 +266,7 @@ const Hero = () => {
                to 18rem so the name still fills a very large display
                rather than floating in the middle of one. */
             style={{
-              fontSize: "clamp(2.4rem, 13.5vw, 18rem)",
+              fontSize: "clamp(2.4rem, 11.5vw, 15.5rem)",
               gap: "1.63em",
               opacity: wordOpacity,
               scale: wordScale,
@@ -323,7 +323,7 @@ const Hero = () => {
                In em, so the separation scales with the 22vw face
                rather than collapsing on a small phone. */
             style={{
-              fontSize: "22vw",
+              fontSize: "19vw",
               gap: "0.42em",
               opacity: wordOpacity,
               scale: wordScale,
@@ -387,7 +387,7 @@ const Hero = () => {
             initial={{ opacity: 0, y: 20 }}
             animate={ready ? { opacity: 1, y: 0 } : undefined}
             transition={{ duration: 1, delay: 0.55, ease: EASE }}
-            style={{ fontSize: "clamp(1.35rem, 2.6vw, 2.35rem)" }}
+            style={{ fontSize: "clamp(1.55rem, 3.1vw, 2.85rem)" }}
           >
             I build backend systems that stay fast under load.
             <br />
@@ -410,10 +410,10 @@ const Hero = () => {
         >
           <motion.div className="shell w-full" style={{ y: nextY }}>
             <div className="flex items-center gap-3">
-              <span className="sec-num">01</span>
-              <span className="micro">— Experience</span>
+              <span className="sec-num" style={{ fontSize: "0.9rem" }}>01</span>
+              <span className="micro" style={{ fontSize: "0.9rem" }}>— Experience</span>
             </div>
-            <p className="display mt-7" style={{ fontSize: "var(--t-h1)" }}>
+            <p className="display mt-7" style={{ fontSize: "clamp(2.8rem, 8.2vw, 7rem)" }}>
               Where the
               <br />
               <span className="ink-italic">work happened.</span>
@@ -453,7 +453,10 @@ const Hero = () => {
               bottom-right slot at every width. Below md it still wraps,
               because there genuinely isn't room. */}
           <div className="statusbar flex-wrap gap-y-4 md:flex-nowrap">
-            <span className="micro flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 md:flex-nowrap">
+            <span
+              className="micro flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 md:flex-nowrap"
+              style={{ fontSize: "0.8125rem" }}
+            >
               <span className="min-w-0 md:truncate">
                 {THREADS.join("  ·  ")}
               </span>
@@ -484,7 +487,7 @@ const Hero = () => {
                       aria-hidden
                       className="h-[14px] w-[14px] transition-transform duration-500 ease-out group-hover:-translate-y-0.5"
                     />
-                    <span className="micro text-current">{s.label}</span>
+                    <span className="micro text-current" style={{ fontSize: "0.8125rem" }}>{s.label}</span>
                   </a>
                 </li>
               ))}
