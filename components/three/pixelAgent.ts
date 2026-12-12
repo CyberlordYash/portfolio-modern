@@ -43,9 +43,9 @@ export const CHAR_H = 10.6 * VS;
    A fixed strip on the right edge. The hero flies the character to
    DOCK_X/DOCK_Y at BUDDY_PX tall, then the companion takes over. */
 export const STRIP_W = 260;
-export const DOCK_RIGHT = 100; // px from the viewport's right edge to the character's centre
-export const DOCK_Y = 0.7; // share of viewport height
-export const buddyPx = (vw: number) => (vw < 768 ? 78 : 112);
+export const DOCK_RIGHT = 60; // px from the viewport's right edge to the character's centre
+export const DOCK_Y = 0.85; // share of viewport height
+export const buddyPx = (vw: number) => (vw < 768 ? 58 : 84);
 
 /** Written by the hero every frame, read by the companion. */
 export const agentBus = { hero: 0 };
@@ -53,13 +53,23 @@ export const agentBus = { hero: 0 };
 /** The hero's fade-out and the companion's fade-in, in hero progress. */
 export const HANDOFF = [0.92, 0.96];
 
-export type Kind = "body" | "screen" | "limb" | "arm" | "stem" | "dot";
+export type Kind =
+  | "body"
+  | "screen"
+  | "vent"
+  | "led"
+  | "limb"
+  | "arm"
+  | "ear"
+  | "stem"
+  | "dot";
 export type Voxel = {
   g: THREE.Vector3; // grid position
   kind: Kind;
   face?: [number, number]; // (y, z) on the face screen
   side?: number; // arm: -1 screen-right, +1 screen-left
   dot?: number; // thought dot order
+  led?: number; // status light order
 };
 
 function inside(x: number, y: number, z: number) {
@@ -79,18 +89,25 @@ export function character(): { voxels: Voxel[]; tip: THREE.Vector3 } {
           !inside(x, y + 1, z) || !inside(x, y - 1, z) ||
           !inside(x, y, z + 1) || !inside(x, y, z - 1);
         if (!shell) continue;
+        const g = v(x, y, z);
         const front = !inside(x + 1, y, z);
-        const onScreen =
-          front && y >= SCREEN.y0 && y <= SCREEN.y1 && z >= SCREEN.z0 && z <= SCREEN.z1;
-        voxels.push(
-          onScreen ? { g: v(x, y, z), kind: "screen", face: [y, z] } : { g: v(x, y, z), kind: "body" },
-        );
+        const top = !inside(x, y + 1, z);
+        if (front && y >= SCREEN.y0 && y <= SCREEN.y1 && z >= SCREEN.z0 && z <= SCREEN.z1)
+          voxels.push({ g, kind: "screen", face: [y, z] });
+        else if (front && y === 1 && Math.abs(z - C.z) <= 1)
+          voxels.push({ g, kind: "led", led: z - (C.z - 1) });
+        else if (top && y === GY - 1 && (z === C.z - 2 || z === C.z || z === C.z + 2))
+          voxels.push({ g, kind: "vent" });
+        else voxels.push({ g, kind: "body" });
       }
   // Feet.
   for (const z of [3, 7]) for (const x of [2, 3]) voxels.push({ g: v(x, -1, z), kind: "limb" });
-  // Nub arms, two voxels each.
+  // Ear pods, 2×2 a side — skinned with the blue gradient.
+  for (const z of [-1, GZ])
+    for (const y of [3, 4]) for (const x of [2, 3]) voxels.push({ g: v(x, y, z), kind: "ear" });
+  // Small arms, low on the body.
   for (const [z, side] of [[-1, -1], [GZ, 1]] as const)
-    for (const y of [2, 3]) voxels.push({ g: v(C.x, y, z), kind: "arm", side });
+    voxels.push({ g: v(C.x, 1, z), kind: "arm", side });
   // Antenna stem.
   voxels.push({ g: v(C.x, GY, C.z), kind: "stem" });
   // Thought dots, up and to screen-left (+Z) — away from the right edge
@@ -99,6 +116,19 @@ export function character(): { voxels: Voxel[]; tip: THREE.Vector3 } {
     voxels.push({ g: v(C.x, GY + 1.2 + i * 0.9, GZ + 0.5 + i * 1.3), kind: "dot", dot: i }),
   );
   return { voxels, tip: v(C.x, GY + 1.05, C.z) };
+}
+
+/** For each voxel, the voxel diametrically opposite it about the vertical
+    axis. The body is symmetric front/back and left/right, so this is an
+    exact one-to-one pairing; the light → dark rebuild flies each cube
+    to its partner's place. Thought dots stay put. */
+export function mirrorPairs(voxels: Voxel[]) {
+  const key = (x: number, y: number, z: number) => `${x},${y},${z}`;
+  const at = new Map<string, number>();
+  voxels.forEach((vx, i) => at.set(key(vx.g.x, vx.g.y, vx.g.z), i));
+  return voxels.map((vx, i) =>
+    vx.kind === "dot" ? i : at.get(key(2 * C.x - vx.g.x, vx.g.y, 2 * C.z - vx.g.z)) ?? i,
+  );
 }
 
 export const toWorld = (g: THREE.Vector3, out: THREE.Vector3) =>
@@ -149,6 +179,29 @@ export function eyeLit(
     }
   });
 }
+
+/** Mouth pixels, drawn under the eyes; none where the eyes need the row. */
+export function mouthLit(expr: Expression, y: number, z: number) {
+  if (y !== EYE_Y - 1) return false;
+  switch (expr) {
+    case "neutral":
+    case "thinking":
+    case "focused":
+      return z === C.z;
+    case "happy":
+    case "wink":
+      return Math.abs(z - C.z) <= 1;
+    default:
+      return false;
+  }
+}
+
+/** Cheek pixels: the outer corners of the bottom row. */
+export const isCheek = (y: number, z: number) =>
+  y === EYE_Y - 1 && (z === SCREEN.z0 || z === SCREEN.z1);
+
+/** How far the face screen sits back into the head, in voxels. */
+export const SCREEN_RECESS = 0.3;
 
 /* The accent cube's skin: the grainy blue mesh of .flow-panel, painted
    once into a canvas. */
