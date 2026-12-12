@@ -15,6 +15,7 @@ import {
   LOOK_YAW,
   SCREEN_RIGHT,
   SCREEN_UP,
+  VIEW_AXIS,
   agentBus,
   buddyPx,
 } from "./pixelAgent";
@@ -37,7 +38,8 @@ import {
      0.62 → 0.72  it thinks: eyes glance up at a thought forming dot by
                   dot above it.
      0.72 → 0.77  done — happy ^ ^ eyes.
-     0.78 → 0.94  it shrinks and flies to the bottom-right corner, where
+     0.78 → 0.94  it shrinks and walks on its little feet to the
+                  bottom-right corner, where
                   the companion (AgentBuddy) takes over at the same size
                   and position as this one fades out.
 ══════════════════════════════════════════════════════════════════ */
@@ -48,6 +50,28 @@ const WAVE = [0.56, 0.66];
 const THINK = [0.62, 0.72];
 const HAPPY = [0.72, 0.77];
 const DOCK = [0.78, 0.94];
+const WALK_STEPS = 10; // steps taken on the way to the corner
+/* ── At the top of the page ──
+   Once the loader clears it says hi — a wave, a hop and a smile, no
+   text — then every few seconds plays one small action from IDLE
+   while the reader is still at the top. All of it fades out within the
+   first few percent of scroll, before the transformation starts, and
+   it says hi again when the reader comes back up. */
+const HI_DELAY = 1.1; // s after the loader
+const HI_FOR = 2.8; // s
+const AT_TOP = [0.012, 0.06]; // idle behaviour fades out over this
+type Act = "look" | "hop" | "spin" | "ping" | "wink" | "idea" | "scan" | "stretch";
+const IDLE: Record<Act, number> = {
+  look: 1.8,
+  hop: 1.0,
+  spin: 1.2,
+  ping: 1.3,
+  wink: 1.1,
+  idea: 2.4,
+  scan: 1.7,
+  stretch: 1.4,
+};
+const ACTS = Object.keys(IDLE) as Act[];
 const MID_SCALE = 1.25; // full size, relative to the Rig's zoom
 const CHAR_W = 5.4; // projected width in world units, ear pod to ear pod
 const FIT_W = 1.2; // may overlap the letters a little either side (side by side)
@@ -99,7 +123,7 @@ function Rig() {
   return null;
 }
 
-function Agent({ progress }: { progress?: MotionValue<number> }) {
+function Agent({ progress, ready }: { progress?: MotionValue<number>; ready: boolean }) {
   const group = useRef<THREE.Group>(null);
   const model = useRef<AgentHandle>(null);
   const reduced = usePrefersReducedMotion();
@@ -107,6 +131,14 @@ function Agent({ progress }: { progress?: MotionValue<number> }) {
   const pointer = useRef({ x: 0, y: 0 });
   const { camera, gl } = useThree();
   const fit = useRef<{ x?: number; y?: number; s: number }>({ s: 0.8 });
+  const top = useRef({
+    hiAt: -1, // clock time the hello starts; −1 = armed
+    readyAt: -1,
+    act: null as Act | null,
+    actAt: 0,
+    nextAt: 0,
+    away: false, // scrolled off the top since the last hello
+  });
   const pose = useMemo<Pose>(
     () => ({
       tone: 0,
@@ -151,6 +183,7 @@ function Agent({ progress }: { progress?: MotionValue<number> }) {
     const thinking = p >= THINK[0] && p < THINK[1];
     const happy = p >= HAPPY[0] && p < HAPPY[1];
     pose.expr = thinking ? "thinking" : happy ? "happy" : "neutral";
+    pose.waveLeft = 0;
     // Linear: the panel sequence carries its own easing.
     pose.tone = track(p, TONE, [0, 1]);
     pose.spin = reduced ? 0 : Math.PI * 2 * easeInOut(track(p, [TONE[0] + 0.04, TONE[1] - 0.06], [0, 1]));
@@ -171,6 +204,111 @@ function Agent({ progress }: { progress?: MotionValue<number> }) {
     const wave = track(p, WAVE, [0, 1]);
     pose.wave = Math.sin(wave * Math.PI * 4) * Math.sin(wave * Math.PI) * 0.9;
     pose.tipPulse = thinking && !reduced ? 1 + Math.sin(now * 6) * 0.08 : 1;
+
+    /* ── Walk to the corner ── on the way to the dock it walks on its
+       little feet: steps tied to scroll distance (so it only walks while
+       it moves), a bounce per step, arms swinging against the legs, a
+       slight side-to-side rock, turned and looking where it's going. */
+    const walkT = track(p, DOCK, [0, 1]);
+    const walk = reduced ? 0 : Math.min(1, walkT / 0.1, (1 - walkT) / 0.1);
+    let rock = 0;
+    pose.stride = walk;
+    if (walk > 0) {
+      const ph = walkT * WALK_STEPS * Math.PI;
+      pose.step = ph;
+      pose.lift += Math.abs(Math.sin(ph)) * 0.22 * walk;
+      pose.wave = Math.sin(ph) * 0.35 * walk;
+      pose.waveLeft = -Math.sin(ph) * 0.35 * walk;
+      pose.lookYaw += 0.45 * walk;
+      pose.dz = -1;
+      pose.dy = -1;
+      pose.expr = "neutral";
+      pose.blink = false;
+      rock = Math.sin(ph) * 0.07 * walk;
+    }
+
+    /* ── At the top: hello, then small idle actions ── */
+    const tp = top.current;
+    const atTop = 1 - track(p, AT_TOP, [0, 1]);
+    if (ready && tp.readyAt < 0) tp.readyAt = now;
+    if (p > 0.2) tp.away = true;
+    if (tp.readyAt >= 0 && tp.hiAt < 0) tp.hiAt = tp.readyAt + HI_DELAY;
+    if (tp.away && p < 0.005) {
+      // Back at the top: say hi again.
+      tp.away = false;
+      tp.hiAt = now + 0.3;
+      tp.act = null;
+    }
+    const hiT = tp.hiAt < 0 ? -1 : now - tp.hiAt;
+    const hello = hiT >= 0 && hiT < HI_FOR && atTop > 0;
+    if (atTop > 0 && !reduced) {
+      const env = (u: number, d: number) => Math.sin(Math.PI * Math.min(1, Math.max(0, u / d)));
+      if (hello) {
+        pose.expr = "happy";
+        pose.waveLeft = Math.sin(hiT * 9) * 0.9 * env(hiT, HI_FOR) * atTop;
+        pose.lift += Math.max(0, Math.sin(Math.min(1, hiT / 0.45) * Math.PI)) * 0.4 * atTop;
+        tp.nextAt = tp.hiAt + HI_FOR + 2.2;
+      } else if (hiT >= HI_FOR) {
+        if (!tp.act && now >= tp.nextAt) {
+          const pick = ACTS.filter((a) => a !== tp.act);
+          tp.act = pick[Math.floor(Math.random() * pick.length)];
+          tp.actAt = now;
+        }
+        const a = tp.act;
+        const u = now - tp.actAt;
+        if (a && u >= IDLE[a]) {
+          tp.act = null;
+          tp.nextAt = now + 3 + Math.random() * 2.5;
+        } else if (a) {
+          const d = IDLE[a];
+          const e = env(u, d) * atTop;
+          switch (a) {
+            case "look": // glance screen-right, then screen-left
+              pose.dz = u < d / 2 ? -1 : 1;
+              pose.dy = 0;
+              pose.lookYaw += (u < d / 2 ? -1 : 1) * 0.3 * e;
+              break;
+            case "hop": // two little hops
+              pose.expr = "happy";
+              pose.lift += Math.abs(Math.sin((u / d) * Math.PI * 2)) * 0.35 * e;
+              break;
+            case "spin": // one quick turn on the spot
+              pose.spin = (pose.spin ?? 0) + Math.PI * 2 * easeInOut(Math.min(1, u / d)) * atTop;
+              pose.lift += e * 0.12;
+              break;
+            case "ping": // antenna pings, eyes pop
+              if (u < 0.5) pose.expr = "surprised";
+              pose.tipPulse = 1 + 0.7 * Math.max(0, Math.sin(u * 14)) * (1 - u / d) * atTop;
+              break;
+            case "wink":
+              pose.expr = "wink";
+              pose.lift += e * 0.06;
+              break;
+            case "idea": // thinks, then gets it
+              if (u < 1.4) {
+                pose.expr = "thinking";
+                pose.dz = pose.dy = 1;
+                pose.think = Math.min(3, u * 2.6) * atTop;
+              } else {
+                pose.expr = "happy";
+                pose.tipPulse = 1 + 0.5 * Math.max(0, Math.sin((u - 1.4) * 9)) * atTop;
+                pose.lift += Math.max(0, Math.sin(Math.min(1, (u - 1.4) / 0.4) * Math.PI)) * 0.3 * atTop;
+              }
+              break;
+            case "scan": // eyes sweep across the name
+              pose.expr = "focused";
+              pose.dz = Math.round(Math.sin((u / d) * Math.PI * 2) * 1.4);
+              pose.dy = 0;
+              break;
+            case "stretch": // both arms up
+              pose.wave = pose.waveLeft = 1.1 * e;
+              pose.lift += 0.1 * e;
+              break;
+          }
+          if (pose.expr !== "neutral") pose.blink = false;
+        }
+      }
+    }
 
     /* ── Framing, in screen pixels ──
        Three places: fitted into the gap in the name (measured from the
@@ -211,6 +349,7 @@ function Agent({ progress }: { progress?: MotionValue<number> }) {
     /* The group holds full size; the fitted-in-the-name size lives in
        the model as `compact`, so the panels themselves do the growing. */
     const dockScale = buddyPx(vw) / (CHAR_H * zoom);
+
     pose.compact = fit.current.s / MID_SCALE;
     g.scale.setScalar(THREE.MathUtils.lerp(MID_SCALE, dockScale, dock));
     model.current?.update(pose);
@@ -218,6 +357,7 @@ function Agent({ progress }: { progress?: MotionValue<number> }) {
       .set(0, 0, 0)
       .addScaledVector(SCREEN_RIGHT, (x - cx) / zoom)
       .addScaledVector(SCREEN_UP, (cy - y) / zoom);
+    g.quaternion.setFromAxisAngle(VIEW_AXIS, rock);
   });
 
   return (
@@ -230,9 +370,12 @@ function Agent({ progress }: { progress?: MotionValue<number> }) {
 export default function Tribar3D({
   className,
   progress,
+  ready = true,
 }: {
   className?: string;
   progress?: MotionValue<number>;
+  /** False until the page loader clears; the hello waits for it. */
+  ready?: boolean;
 }) {
   return (
     <div className={`relative ${className ?? ""}`}>
@@ -244,7 +387,7 @@ export default function Tribar3D({
         style={{ background: "transparent" }}
       >
         <Rig />
-        <Agent progress={progress} />
+        <Agent progress={progress} ready={ready} />
       </Canvas>
     </div>
   );

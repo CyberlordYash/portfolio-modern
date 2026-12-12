@@ -377,7 +377,11 @@ const Hero = () => {
               motion wrapper above — framer owns `transform` on that
               element and would overwrite it. See `.mark-offset`. */}
           <div className="mark-offset h-full w-full">
-            <Tribar3D className="!h-full !w-full" progress={scrollYProgress} />
+            <Tribar3D
+              className="!h-full !w-full"
+              progress={scrollYProgress}
+              ready={ready}
+            />
           </div>
         </motion.div>
 
@@ -414,13 +418,20 @@ const Hero = () => {
         >
           <motion.div className="shell w-full" style={{ y: nextY }}>
             <div className="flex items-center gap-3">
-              <span className="sec-num" style={{ fontSize: "0.9rem" }}>01</span>
-              <span className="micro" style={{ fontSize: "0.9rem" }}>— Experience</span>
+              <span className="sec-num" style={{ fontSize: "0.9rem" }}>
+                01
+              </span>
+              <span className="micro" style={{ fontSize: "0.9rem" }}>
+                — Experience
+              </span>
             </div>
-            <p className="display mt-7" style={{ fontSize: "clamp(2.8rem, 8.2vw, 7rem)" }}>
-              Where the
+            <p
+              className="display mt-6 max-w-[24ch] text-balance"
+              style={{ fontSize: "clamp(1.75rem, 3.8vw, 3.25rem)" }}
+            >
+              Three years shipping trading systems.
               <br />
-              <span className="ink-italic">work happened.</span>
+              <span className="ink-italic">Lately, grading AI.</span>
             </p>
           </motion.div>
         </motion.div>
@@ -477,25 +488,46 @@ const Hero = () => {
               </motion.span>
             </span>
 
-            <ul className="flex shrink-0 flex-wrap items-center gap-x-6 gap-y-2 md:flex-nowrap">
-              {SOCIALS.map((s) => (
-                <li key={s.label}>
-                  <a
-                    href={s.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label={`${s.label} — opens in a new tab`}
-                    className="group flex items-center gap-2 py-1 text-ink transition-colors duration-300 hover:text-mark"
-                  >
-                    <s.Icon
-                      aria-hidden
-                      className="h-[14px] w-[14px] transition-transform duration-500 ease-out group-hover:-translate-y-0.5"
-                    />
-                    <span className="micro text-current" style={{ fontSize: "0.8125rem" }}>{s.label}</span>
-                  </a>
-                </li>
-              ))}
-            </ul>
+            <div className="flex shrink-0 flex-col items-start gap-3 md:items-end">
+              {/* Availability: fixed dark chip, white type, in both tones —
+                the hairline ring keeps its edge once the ground goes dark. */}
+              <p
+                className="micro inline-flex items-center gap-2 rounded-[4px] bg-[#0B0B0C] px-2.5 py-1.5 ring-1 ring-white/15"
+                /* Inline colour: `.micro` sets its own grey ink, which
+                   would otherwise beat a utility class. */
+                style={{ fontSize: "0.6875rem", color: "#FFFFFF" }}
+              >
+                <span
+                  aria-hidden
+                  className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#687CFF]"
+                />
+                Open to remote lead roles and eval contracts
+              </p>
+              <ul className="flex shrink-0 flex-wrap items-center gap-x-6 gap-y-2 md:flex-nowrap">
+                {SOCIALS.map((s) => (
+                  <li key={s.label}>
+                    <a
+                      href={s.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={`${s.label} — opens in a new tab`}
+                      className="group flex items-center gap-2 py-1 text-ink transition-colors duration-300 hover:text-mark"
+                    >
+                      <s.Icon
+                        aria-hidden
+                        className="h-[14px] w-[14px] transition-transform duration-500 ease-out group-hover:-translate-y-0.5"
+                      />
+                      <span
+                        className="micro text-current"
+                        style={{ fontSize: "0.8125rem" }}
+                      >
+                        {s.label}
+                      </span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
           </div>
         </motion.div>
       </motion.div>

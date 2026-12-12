@@ -74,6 +74,9 @@ export type Pose = {
   compact?: number;
   /** Extra body turn, radians (the hero spins during the transformation). */
   spin?: number;
+  /** Walk cycle: step phase (radians) and stride amount 0..1. */
+  step?: number;
+  stride?: number;
 };
 
 export type AgentHandle = { update: (pose: Pose) => void };
@@ -289,6 +292,12 @@ const AgentModel = forwardRef<AgentHandle>(function AgentModel(_, ref) {
         toWorld(vx.g, out);
         if (vx.kind === "screen") out.x -= SCREEN_RECESS * VS;
         if (vx.kind === "arm" || vx.kind === "hand") out.y += (vx.side === -1 ? pose.wave : pose.waveLeft) * VS;
+        if (vx.kind === "limb" && pose.stride) {
+          // Feet step in turn: each lifts and swings forward, then plants.
+          const ph = (pose.step ?? 0) + (vx.g.z < 5 ? 0 : Math.PI);
+          out.y += Math.max(0, Math.sin(ph)) * 0.8 * VS * pose.stride;
+          out.x += Math.cos(ph) * 0.6 * VS * pose.stride;
+        }
         return out;
       };
 
