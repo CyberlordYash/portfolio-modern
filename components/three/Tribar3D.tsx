@@ -28,24 +28,25 @@ import {
                   gradient arms and antenna. It blinks and its eyes
                   follow the cursor from the first frame.
      0.14 → 0.46  it moves to the centre of the stage as the name clears.
-     0.28 → 0.72  it inverts with the ground: white body, dark screen,
-                  blue eyes.
-     0.44 → 0.56  it waves.
-     0.50 → 0.66  it thinks: eyes glance up at a thought forming dot by
+     0.10 → 0.54  it transforms: armour panels unlock, hinge open, expand
+                  to full size and flip over to the white skin, then clamp
+                  shut one after another (see AgentModel). The size change
+                  happens inside the transformation, never as a plain zoom.
+     0.52 → 0.62  it waves.
+     0.58 → 0.70  it thinks: eyes glance up at a thought forming dot by
                   dot above it.
-     0.66 → 0.74  done — happy ^ ^ eyes.
+     0.70 → 0.76  done — happy ^ ^ eyes.
      0.78 → 0.94  it shrinks and flies to the bottom-right corner, where
                   the companion (AgentBuddy) takes over at the same size
                   and position as this one fades out.
 ══════════════════════════════════════════════════════════════════ */
 
 const CENTRE = [0.14, 0.46];
-const TONE = [0.28, 0.72];
-const WAVE = [0.44, 0.56];
-const THINK = [0.5, 0.66];
-const HAPPY = [0.66, 0.74];
+const TONE = [0.1, 0.54]; // the transformation, compact black → full-size white
+const WAVE = [0.52, 0.62];
+const THINK = [0.58, 0.7];
+const HAPPY = [0.7, 0.76];
 const DOCK = [0.78, 0.94];
-const GROW = [0.1, 0.5]; // from fitted-in-the-name to full size
 const MID_SCALE = 1.25; // full size, relative to the Rig's zoom
 const CHAR_W = 5.4; // projected width in world units, ear pod to ear pod
 const FIT_W = 1.2; // may overlap the letters a little either side (side by side)
@@ -149,7 +150,8 @@ function Agent({ progress }: { progress?: MotionValue<number> }) {
     const thinking = p >= THINK[0] && p < THINK[1];
     const happy = p >= HAPPY[0] && p < HAPPY[1];
     pose.expr = thinking ? "thinking" : happy ? "happy" : "neutral";
-    pose.tone = easeInOut(track(p, TONE, [0, 1]));
+    // Linear: the panel sequence carries its own easing.
+    pose.tone = track(p, TONE, [0, 1]);
     pose.now = now;
     pose.think = track(p, THINK, [0, 3]) * track(p, [HAPPY[0], HAPPY[0] + 0.04], [1, 0]);
 
@@ -167,7 +169,6 @@ function Agent({ progress }: { progress?: MotionValue<number> }) {
     const wave = track(p, WAVE, [0, 1]);
     pose.wave = Math.sin(wave * Math.PI * 4) * Math.sin(wave * Math.PI) * 0.9;
     pose.tipPulse = thinking && !reduced ? 1 + Math.sin(now * 6) * 0.08 : 1;
-    model.current?.update(pose);
 
     /* ── Framing, in screen pixels ──
        Three places: fitted into the gap in the name (measured from the
@@ -205,11 +206,12 @@ function Agent({ progress }: { progress?: MotionValue<number> }) {
       window.innerHeight * DOCK_Y,
       dock,
     );
-    const grow = easeInOut(track(p, GROW, [0, 1]));
+    /* The group holds full size; the fitted-in-the-name size lives in
+       the model as `compact`, so the panels themselves do the growing. */
     const dockScale = buddyPx(vw) / (CHAR_H * zoom);
-    g.scale.setScalar(
-      THREE.MathUtils.lerp(THREE.MathUtils.lerp(fit.current.s, MID_SCALE, grow), dockScale, dock),
-    );
+    pose.compact = fit.current.s / MID_SCALE;
+    g.scale.setScalar(THREE.MathUtils.lerp(MID_SCALE, dockScale, dock));
+    model.current?.update(pose);
     g.position
       .set(0, 0, 0)
       .addScaledVector(SCREEN_RIGHT, (x - cx) / zoom)

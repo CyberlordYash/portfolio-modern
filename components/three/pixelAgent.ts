@@ -39,8 +39,7 @@ export const FACE_PZ = 0.26;
 const GX = 6;
 const GY = 8;
 const GZ = 11;
-/* Everything is symmetric about x = C.x and z = C.z — the rebuild
-   relies on it (see mirrorPairs). */
+/* Everything is symmetric about x = C.x and z = C.z. */
 const C = { x: (GX - 1) / 2, y: (GY - 1) / 2, z: (GZ - 1) / 2 };
 const SCREEN = { y0: 2, y1: 5, z0: 1, z1: 9 };
 const EYES_Z = [3, 6]; // left column of each 2-wide eye
@@ -134,17 +133,70 @@ export function character(): { voxels: Voxel[]; tip: THREE.Vector3 } {
   return { voxels, tip: v(C.x, GY + STEM + 0.1, C.z) };
 }
 
-/** For each voxel, the voxel diametrically opposite it about the vertical
-    axis. Everything is symmetric front/back and left/right, so this is
-    an exact one-to-one pairing; the light → dark rebuild flies each cube
-    to its partner's place. Thought dots stay put. */
-export function mirrorPairs(voxels: Voxel[]) {
-  const key = (x: number, y: number, z: number) => `${x},${y},${z}`;
-  const at = new Map<string, number>();
-  voxels.forEach((vx, i) => at.set(key(vx.g.x, vx.g.y, vx.g.z), i));
-  return voxels.map((vx, i) =>
-    vx.kind === "dot" ? i : at.get(key(2 * C.x - vx.g.x, vx.g.y, 2 * C.z - vx.g.z)) ?? i,
-  );
+/* ── Armour panels ─────────────────────────────────────────────────
+   For the light → dark transformation the head is cut into rigid
+   panels, like plating on a machine: each unlocks along its normal,
+   hinges open, expands, flips its cubes to the new skin and clamps
+   back shut. `order` is when it goes (0 first, 1 last): feet and
+   chassis first, sides, crown, ears and arms, the visor as the reveal,
+   then the antenna re-extends. */
+export type Panel = {
+  order: number;
+  n: THREE.Vector3; // unlock direction
+  axis: THREE.Vector3 | null; // hinge axis (⊥ n)
+  sign: number; // hinge direction
+  dist: number; // unlock travel, in voxels
+  split: number; // vertical part-off for split side panels
+};
+
+const AX = new THREE.Vector3(1, 0, 0);
+const AY = new THREE.Vector3(0, 1, 0);
+const AZ = new THREE.Vector3(0, 0, 1);
+
+export function panelOf(vx: Voxel): { key: string; panel: Panel } | null {
+  const P = (order: number, n: THREE.Vector3, axis: THREE.Vector3 | null, sign = 1, dist = 1.2, split = 0) => ({
+    order,
+    n,
+    axis,
+    sign,
+    dist,
+    split,
+  });
+  const g = vx.g;
+  const s = g.z >= C.z ? 1 : -1;
+  const lag = s > 0 ? 0.04 : 0; // one side a beat behind the other
+  const nz = new THREE.Vector3(0, 0, s);
+  switch (vx.kind) {
+    case "dot":
+      return null;
+    case "stem": // sinks into the crown, then telescopes back up
+      return { key: "antenna", panel: P(0.9, AY.clone().negate(), null, 1, STEM + 1) };
+    case "limb":
+      return { key: `foot${s}`, panel: P(0 + lag, AY.clone().negate(), AX, s, 0.9) };
+    case "ear":
+      return { key: `ear${s}`, panel: P(0.6 + lag, nz, AY, s, 1.6) };
+    case "arm":
+      return { key: `arm${s}`, panel: P(0.68 + lag, nz, AX, s, 1.4) };
+  }
+  const dx = (g.x - C.x) / (GX / 2);
+  const dy = (g.y - C.y) / (GY / 2);
+  const dz = (g.z - C.z) / (GZ / 2);
+  const ax = Math.abs(dx);
+  const ay = Math.abs(dy);
+  const az = Math.abs(dz);
+  if (az >= ax && az >= ay) {
+    const hi = g.y >= C.y;
+    return hi
+      ? { key: `side${s}hi`, panel: P(0.38 + lag, nz, AX, s, 1.2, 1) }
+      : { key: `side${s}lo`, panel: P(0.24 + lag, nz, AX, -s, 1.2, -1) };
+  }
+  if (ay >= ax)
+    return dy > 0
+      ? { key: "top", panel: P(0.52, AY, AZ, 1) }
+      : { key: "bottom", panel: P(0.06, AY.clone().negate(), AZ, -1) };
+  return dx > 0
+    ? { key: "front", panel: P(0.78, AX, AZ, 1, 1.4) }
+    : { key: "back", panel: P(0.14, AX.clone().negate(), AZ, -1) };
 }
 
 export const toWorld = (g: THREE.Vector3, out: THREE.Vector3) =>
