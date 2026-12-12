@@ -416,20 +416,17 @@ const Hero = () => {
           className="pointer-events-none absolute inset-0 z-30 flex items-center"
           style={{ opacity: nextOpacity }}
         >
-          <motion.div className="shell w-full" style={{ y: nextY }}>
-            <div className="flex items-center gap-3">
-              <span className="sec-num" style={{ fontSize: "0.9rem" }}>
-                01
-              </span>
-              <span className="micro" style={{ fontSize: "0.9rem" }}>
-                — Experience
-              </span>
-            </div>
+          <motion.div className="shell w-full min-w-0" style={{ y: nextY }}>
+            <span className="micro block" style={{ fontSize: "0.8rem" }}>
+              Experience
+            </span>
+            {/* Sized off the viewport on phones (6.4vw ≈ 25px at 390px)
+                so neither line can run past the screen edge. */}
             <p
-              className="display mt-6 max-w-[24ch] text-balance"
-              style={{ fontSize: "clamp(1.75rem, 3.8vw, 3.25rem)" }}
+              className="display mt-5 max-w-full text-balance break-words md:max-w-[24ch]"
+              style={{ fontSize: "clamp(1.375rem, 6.4vw, 3.25rem)" }}
             >
-              Three years shipping trading systems.
+              Three years shipping backend systems.
               <br />
               <span className="ink-italic">Lately, grading AI.</span>
             </p>

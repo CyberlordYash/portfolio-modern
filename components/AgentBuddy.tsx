@@ -36,10 +36,13 @@ import {
      · its eyes follow the cursor
      · it re-skins itself for the light or dark block behind it, with
        the same bottom-up sweep the hero uses
+     · it introduces each section once as the reader arrives at it
+       (SECTION_LINE), typed into the same bubble as the hello
 ══════════════════════════════════════════════════════════════════ */
 
 const SECTION_MOOD: [string, Expression][] = [
   ["work", "neutral"],
+  ["ai-roles", "focused"],
   ["projects", "surprised"],
   ["stack", "thinking"],
   ["about", "happy"],
@@ -47,10 +50,26 @@ const SECTION_MOOD: [string, Expression][] = [
   ["approach", "focused"],
   ["contact", "love"],
 ];
+/* What it says on arriving at each section — once per arrival, after
+   the reader has settled there for a beat (so a fast scroll past
+   doesn't spray bubbles). Spoken as the site's owner. */
+const SECTION_LINE: Record<string, string> = {
+  work: "My experience",
+  "ai-roles": "My AI work",
+  projects: "Things I've built",
+  stack: "What I know",
+  about: "A bit about me",
+  credentials: "My certifications",
+  approach: "How I work",
+  contact: "Let's talk",
+};
+const LINE_SETTLE = 0.35; // s in a section before it speaks
+const LINE_HOLD = 1.8; // s the full line stays up after typing
 const STARTLE_SPEED = 38; // px per frame
 /* On reaching Experience — the moment it lands in the corner from the
-   hero — it says hello: a short bubble beside it, a smile and a wave.
-   Nowhere else. Re-arms only when it goes back into the hero. */
+   hero — it says hello: a short bubble beside it, a smile and a wave,
+   then introduces the section. Re-arms only when it goes back into the
+   hero. */
 const HELLO = "Hello";
 const HELLO_FOR = 2.6; // seconds
 const TYPE_RATE = 12; // characters per second
@@ -101,6 +120,12 @@ function Buddy({
     exprAt: 0,
     helloAt: -1,
     shown: -1,
+    shownText: "",
+    seen: "", // section under the reader now
+    seenAt: 0,
+    announced: "", // last section it introduced
+    line: "",
+    lineAt: -10,
     bubbleDark: false,
   });
   const pose = useMemo<Pose>(
@@ -160,6 +185,8 @@ function Buddy({
     if (Math.abs(raw) > 0.5) st.lastInput = wall;
     if (!g.visible) {
       st.helloAt = -1;
+      st.announced = "";
+      st.line = "";
       if (bubble.current) bubble.current.style.opacity = "0";
       return;
     }
@@ -185,6 +212,28 @@ function Buddy({
       st.helloAt = section === "work" || section === "" ? now : now - HELLO_FOR - 1;
     const helloFor = st.helloAt < 0 ? Infinity : now - st.helloAt;
     const hello = helloFor < HELLO_FOR;
+
+    /* Section line: once the reader has settled in a new section (and
+       isn't flicking past), say its line. Queued behind the hello. */
+    if (section !== st.seen) {
+      st.seen = section;
+      st.seenAt = now;
+    }
+    if (
+      !hello &&
+      section &&
+      section !== st.announced &&
+      SECTION_LINE[section] &&
+      now - st.seenAt > LINE_SETTLE &&
+      Math.abs(st.vel) < STARTLE_SPEED * 0.5
+    ) {
+      st.announced = section;
+      st.line = SECTION_LINE[section];
+      st.lineAt = now;
+    }
+    const lineFor = now - st.lineAt;
+    const lineDur = st.line.length / TYPE_RATE + 0.2 + LINE_HOLD;
+    const speaking = !hello && !!st.line && lineFor < lineDur;
     let toneTarget = 1;
     for (const b of page.current.blocks) {
       const r = b.getBoundingClientRect();
@@ -222,7 +271,9 @@ function Buddy({
     const sleepy = expr === "sleepy";
     const bob = reduced ? 0 : Math.sin(now * (sleepy ? 0.8 : 1.6)) * (sleepy ? 0.04 : 0.07);
     const hop = reduced ? 0 : Math.max(0, Math.sin(Math.min(1, since / 0.45) * Math.PI)) * 0.55;
-    pose.lift = bob + hop;
+    // A small hop as it starts each line.
+    const cue = speaking && !reduced ? Math.max(0, Math.sin(Math.min(1, lineFor / 0.4) * Math.PI)) * 0.35 : 0;
+    pose.lift = bob + hop + cue;
     pose.wave = 0;
     pose.waveLeft =
       expr === "love" && !reduced ? Math.sin(now * 9) * 0.9 * (Math.sin(now * 1.2) > 0 ? 1 : 0) : 0;
@@ -230,6 +281,8 @@ function Buddy({
       pose.waveLeft = Math.sin(helloFor * 9) * 0.9 * Math.sin((helloFor / HELLO_FOR) * Math.PI);
     pose.think = thinking ? Math.min(3, since * 1.6) : 0;
     pose.tipPulse = thinking && !reduced ? 1 + Math.sin(now * 6) * 0.08 : 1;
+    if (speaking && !reduced && lineFor < st.line.length / TYPE_RATE + 0.2)
+      pose.tipPulse = 1 + Math.abs(Math.sin(now * 14)) * 0.15; // antenna flickers while it "talks"
     model.current?.update(pose);
 
     /* ── Place it in the corner ──
@@ -256,15 +309,17 @@ function Buddy({
     const el = bubble.current;
     const txt = bubbleText.current;
     if (el && txt) {
-      const o = hello
-        ? Math.min(1, helloFor / 0.25) * Math.min(1, (HELLO_FOR - helloFor) / 0.4) * pose.opacity
-        : 0;
+      const msg = hello ? HELLO : speaking ? st.line : "";
+      const t = hello ? helloFor : lineFor;
+      const dur = hello ? HELLO_FOR : lineDur;
+      const o = msg ? Math.min(1, t / 0.25) * Math.min(1, (dur - t) / 0.4) * pose.opacity : 0;
       el.style.opacity = String(o);
       if (o > 0) {
-        const n = reduced ? HELLO.length : Math.min(HELLO.length, Math.floor((helloFor - 0.15) * TYPE_RATE));
-        if (n !== st.shown) {
-          txt.textContent = HELLO.slice(0, Math.max(0, n));
+        const n = reduced ? msg.length : Math.min(msg.length, Math.floor((t - 0.15) * TYPE_RATE));
+        if (n !== st.shown || msg !== st.shownText) {
+          txt.textContent = msg.slice(0, Math.max(0, n));
           st.shown = n;
+          st.shownText = msg;
         }
         const dark = st.tone > 0.5;
         if (dark !== st.bubbleDark) {
