@@ -28,24 +28,25 @@ import {
                   gradient arms and antenna. It blinks and its eyes
                   follow the cursor from the first frame.
      0.14 → 0.46  it moves to the centre of the stage as the name clears.
-     0.10 → 0.54  it transforms: armour panels unlock, hinge open, expand
-                  to full size and flip over to the white skin, then clamp
-                  shut one after another (see AgentModel). The size change
+     0.08 → 0.58  it transforms, mech-style, turning a full circle as it
+                  goes: plates unlock, fan open on the glowing core, expand,
+                  flip to the white skin and clamp shut one after another;
+                  the eyes boot last (see AgentModel). The size change
                   happens inside the transformation, never as a plain zoom.
-     0.52 → 0.62  it waves.
-     0.58 → 0.70  it thinks: eyes glance up at a thought forming dot by
+     0.56 → 0.66  it waves.
+     0.62 → 0.72  it thinks: eyes glance up at a thought forming dot by
                   dot above it.
-     0.70 → 0.76  done — happy ^ ^ eyes.
+     0.72 → 0.77  done — happy ^ ^ eyes.
      0.78 → 0.94  it shrinks and flies to the bottom-right corner, where
                   the companion (AgentBuddy) takes over at the same size
                   and position as this one fades out.
 ══════════════════════════════════════════════════════════════════ */
 
 const CENTRE = [0.14, 0.46];
-const TONE = [0.1, 0.54]; // the transformation, compact black → full-size white
-const WAVE = [0.52, 0.62];
-const THINK = [0.58, 0.7];
-const HAPPY = [0.7, 0.76];
+const TONE = [0.08, 0.58]; // the transformation, compact black → full-size white
+const WAVE = [0.56, 0.66];
+const THINK = [0.62, 0.72];
+const HAPPY = [0.72, 0.77];
 const DOCK = [0.78, 0.94];
 const MID_SCALE = 1.25; // full size, relative to the Rig's zoom
 const CHAR_W = 5.4; // projected width in world units, ear pod to ear pod
@@ -152,6 +153,7 @@ function Agent({ progress }: { progress?: MotionValue<number> }) {
     pose.expr = thinking ? "thinking" : happy ? "happy" : "neutral";
     // Linear: the panel sequence carries its own easing.
     pose.tone = track(p, TONE, [0, 1]);
+    pose.spin = reduced ? 0 : Math.PI * 2 * easeInOut(track(p, [TONE[0] + 0.04, TONE[1] - 0.06], [0, 1]));
     pose.now = now;
     pose.think = track(p, THINK, [0, 3]) * track(p, [HAPPY[0], HAPPY[0] + 0.04], [1, 0]);
 

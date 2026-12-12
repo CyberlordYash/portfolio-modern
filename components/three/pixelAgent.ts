@@ -146,7 +146,8 @@ export type Panel = {
   axis: THREE.Vector3 | null; // hinge axis (⊥ n)
   sign: number; // hinge direction
   dist: number; // unlock travel, in voxels
-  split: number; // vertical part-off for split side panels
+  /** Large panels are cut into ~3×3 plates that fan out like petals. */
+  plates: boolean;
 };
 
 const AX = new THREE.Vector3(1, 0, 0);
@@ -154,13 +155,13 @@ const AY = new THREE.Vector3(0, 1, 0);
 const AZ = new THREE.Vector3(0, 0, 1);
 
 export function panelOf(vx: Voxel): { key: string; panel: Panel } | null {
-  const P = (order: number, n: THREE.Vector3, axis: THREE.Vector3 | null, sign = 1, dist = 1.2, split = 0) => ({
+  const P = (order: number, n: THREE.Vector3, axis: THREE.Vector3 | null, sign = 1, dist = 1.2, plates = false) => ({
     order,
     n,
     axis,
     sign,
     dist,
-    split,
+    plates,
   });
   const g = vx.g;
   const s = g.z >= C.z ? 1 : -1;
@@ -187,16 +188,33 @@ export function panelOf(vx: Voxel): { key: string; panel: Panel } | null {
   if (az >= ax && az >= ay) {
     const hi = g.y >= C.y;
     return hi
-      ? { key: `side${s}hi`, panel: P(0.38 + lag, nz, AX, s, 1.2, 1) }
-      : { key: `side${s}lo`, panel: P(0.24 + lag, nz, AX, -s, 1.2, -1) };
+      ? { key: `side${s}hi`, panel: P(0.38 + lag, nz, AX, s, 1.2, true) }
+      : { key: `side${s}lo`, panel: P(0.24 + lag, nz, AX, -s, 1.2, true) };
   }
   if (ay >= ax)
     return dy > 0
-      ? { key: "top", panel: P(0.52, AY, AZ, 1) }
-      : { key: "bottom", panel: P(0.06, AY.clone().negate(), AZ, -1) };
+      ? { key: "top", panel: P(0.52, AY, AZ, 1, 1.2, true) }
+      : { key: "bottom", panel: P(0.06, AY.clone().negate(), AZ, -1, 1.2, true) };
   return dx > 0
-    ? { key: "front", panel: P(0.78, AX, AZ, 1, 1.4) }
-    : { key: "back", panel: P(0.14, AX.clone().negate(), AZ, -1) };
+    ? { key: "front", panel: P(0.78, AX, AZ, 1, 1.4, true) }
+    : { key: "back", panel: P(0.14, AX.clone().negate(), AZ, -1, 1.2, true) };
+}
+
+/** The head's hidden interior: the glowing core seen through the gaps
+    while the plates are open. */
+export function core(): THREE.Vector3[] {
+  const out: THREE.Vector3[] = [];
+  for (let x = 1; x < GX - 1; x++)
+    for (let y = 1; y < GY - 1; y++)
+      for (let z = 1; z < GZ - 1; z++) {
+        if (!inside(x, y, z)) continue;
+        const deep =
+          inside(x + 1, y, z) && inside(x - 1, y, z) &&
+          inside(x, y + 1, z) && inside(x, y - 1, z) &&
+          inside(x, y, z + 1) && inside(x, y, z - 1);
+        if (deep) out.push(new THREE.Vector3(x, y, z));
+      }
+  return out;
 }
 
 export const toWorld = (g: THREE.Vector3, out: THREE.Vector3) =>
