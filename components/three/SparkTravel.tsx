@@ -40,6 +40,7 @@ const CORE = 0.12;
 const EXTENT = 8.2; // spark span in its own units, at rest
 
 const LINE = 0.45; // reading line, share of viewport height
+const TRAVEL = false; // see readStops
 const SKILL_SIZE_WIDE = 104; // px, while parked on a skill
 const SKILL_SIZE_NARROW = 68;
 
@@ -54,7 +55,13 @@ const FACE_SIDE_Y = 3.0;
 type Stop = { x: number; y: number; size: number; el: HTMLElement; home: boolean };
 
 function readStops(w: number): Stop[] {
-  const els = Array.from(document.querySelectorAll<HTMLElement>("[data-spark-anchor]"));
+  /* Home only: the spark stays in the AI panel and no longer travels
+     down through the skills — the pixel agent (AgentBuddy) is the one
+     character that moves with the reader now. Set TRAVEL to bring the
+     walk back. */
+  const els = Array.from(
+    document.querySelectorAll<HTMLElement>(TRAVEL ? "[data-spark-anchor]" : '[data-spark-anchor="slot"]'),
+  );
   return els.map((el) => {
     const home = el.dataset.sparkAnchor === "slot";
     const r = el.getBoundingClientRect();

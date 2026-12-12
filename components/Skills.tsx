@@ -24,10 +24,9 @@ import { SiTerraform, SiAnsible, SiGo, SiCplusplus } from "react-icons/si";
    single most useful thing this section can communicate.
 ══════════════════════════════════════════════════════════════════ */
 
-/* The AI panel's spark leaves home and travels down through the stack,
-   parking on each `data-spark-anchor` in turn and highlighting it. A
-   fixed overlay, loaded lazily and mounted only while this block is
-   near the viewport. */
+/* The AI panel's spark. It stays home in the panel (travel is off —
+   see TRAVEL in SparkTravel). A fixed overlay, loaded lazily and
+   mounted only while this block is near the viewport. */
 const SparkTravel = dynamic(() => import("@/components/three/SparkTravel"), {
   ssr: false,
 });

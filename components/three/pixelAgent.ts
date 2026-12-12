@@ -3,17 +3,25 @@ import * as THREE from "three";
 /* ══════════════════════════════════════════════════════════════════
    PIXEL AGENT — the shared character
 
-   Built once on a voxel grid and rendered by two scenes: the hero
-   (Tribar3D), where it assembles out of the impossible triangle, and
-   the companion (AgentBuddy), where it lives on the right edge for the
-   rest of the page. Both use these exact numbers, so the hand-off
+   Built once on a voxel grid and rendered (by AgentModel) in two
+   scenes: the hero (Tribar3D), where it sits in the name, and the
+   companion (AgentBuddy), where it lives in the corner for the rest of
+   the page. Both use these exact numbers, so the hand-off
    between the two canvases lines up pixel for pixel.
 
-   Grid axes: x depth (front is +X), y up, z width. The body is a
+   Grid axes: x depth (front is +X), y up, z width. The head is a
    rounded box (a superellipsoid, power 4), kept as a shell only.
+
+       front   recessed visor with 2×2 pixel eyes; a row of three
+               status lights under it
+       around  a seam line just under the crown
+       top     vents, and the antenna on a two-block stem with the
+               blue gradient tip
+       sides   blue gradient ear pods, small arms below them
+       under   two feet
 ══════════════════════════════════════════════════════════════════ */
 
-export const VS = 0.46; // voxel pitch, world units
+export const VS = 0.44; // voxel pitch, world units
 export const VOXEL = 0.9; // voxel size as a share of the pitch — leaves pixel seams
 export const BODY_YAW = -0.5; // turns the face toward the camera, showing one side
 export const LOOK_YAW = 0.3;
@@ -31,21 +39,26 @@ export const FACE_PZ = 0.26;
 const GX = 6;
 const GY = 8;
 const GZ = 11;
+/* Everything is symmetric about x = C.x and z = C.z — the rebuild
+   relies on it (see mirrorPairs). */
 const C = { x: (GX - 1) / 2, y: (GY - 1) / 2, z: (GZ - 1) / 2 };
-const SCREEN = { y0: 2, y1: 5, z0: 2, z1: 8 };
-const EYES_Z = [3, 7];
-const EYE_Y = 3;
+const SCREEN = { y0: 2, y1: 5, z0: 1, z1: 9 };
+const EYES_Z = [3, 6]; // left column of each 2-wide eye
+const HEARTS_Z = [3, 7]; // centre column of each heart
+const EYE_Y = 3; // bottom row of the eyes
+const SEAM_Y = 6;
+const STEM = 2; // antenna stem height in voxels
 
 /** Character height in world units, feet to antenna tip. */
-export const CHAR_H = 10.6 * VS;
+export const CHAR_H = (GY + STEM + 2.2) * VS;
 
 /* ── Companion dock ────────────────────────────────────────────────
    A fixed strip on the right edge. The hero flies the character to
-   DOCK_X/DOCK_Y at BUDDY_PX tall, then the companion takes over. */
+   DOCK_RIGHT/DOCK_Y at buddyPx tall, then the companion takes over. */
 export const STRIP_W = 260;
 export const DOCK_RIGHT = 60; // px from the viewport's right edge to the character's centre
 export const DOCK_Y = 0.85; // share of viewport height
-export const buddyPx = (vw: number) => (vw < 768 ? 58 : 84);
+export const buddyPx = (vw: number) => (vw < 768 ? 60 : 88);
 
 /** Written by the hero every frame, read by the companion. */
 export const agentBus = { hero: 0 };
@@ -57,9 +70,11 @@ export type Kind =
   | "body"
   | "screen"
   | "vent"
+  | "panel"
   | "led"
   | "limb"
   | "arm"
+  | "hand"
   | "ear"
   | "stem"
   | "dot";
@@ -98,6 +113,7 @@ export function character(): { voxels: Voxel[]; tip: THREE.Vector3 } {
           voxels.push({ g, kind: "led", led: z - (C.z - 1) });
         else if (top && y === GY - 1 && (z === C.z - 2 || z === C.z || z === C.z + 2))
           voxels.push({ g, kind: "vent" });
+        else if (y === SEAM_Y && !top) voxels.push({ g, kind: "panel" });
         else voxels.push({ g, kind: "body" });
       }
   // Feet.
@@ -105,22 +121,22 @@ export function character(): { voxels: Voxel[]; tip: THREE.Vector3 } {
   // Ear pods, 2×2 a side — skinned with the blue gradient.
   for (const z of [-1, GZ])
     for (const y of [3, 4]) for (const x of [2, 3]) voxels.push({ g: v(x, y, z), kind: "ear" });
-  // Small arms, low on the body.
+  // Small arms, low on the sides.
   for (const [z, side] of [[-1, -1], [GZ, 1]] as const)
     voxels.push({ g: v(C.x, 1, z), kind: "arm", side });
   // Antenna stem.
-  voxels.push({ g: v(C.x, GY, C.z), kind: "stem" });
+  for (let i = 0; i < STEM; i++) voxels.push({ g: v(C.x, GY + i, C.z), kind: "stem" });
   // Thought dots, up and to screen-left (+Z) — away from the right edge
   // the companion lives against.
   [0, 1, 2].forEach((i) =>
-    voxels.push({ g: v(C.x, GY + 1.2 + i * 0.9, GZ + 0.5 + i * 1.3), kind: "dot", dot: i }),
+    voxels.push({ g: v(C.x, GY + STEM + 0.4 + i * 0.9, GZ + 0.5 + i * 1.3), kind: "dot", dot: i }),
   );
-  return { voxels, tip: v(C.x, GY + 1.05, C.z) };
+  return { voxels, tip: v(C.x, GY + STEM + 0.1, C.z) };
 }
 
 /** For each voxel, the voxel diametrically opposite it about the vertical
-    axis. The body is symmetric front/back and left/right, so this is an
-    exact one-to-one pairing; the light → dark rebuild flies each cube
+    axis. Everything is symmetric front/back and left/right, so this is
+    an exact one-to-one pairing; the light → dark rebuild flies each cube
     to its partner's place. Thought dots stay put. */
 export function mirrorPairs(voxels: Voxel[]) {
   const key = (x: number, y: number, z: number) => `${x},${y},${z}`;
@@ -132,11 +148,12 @@ export function mirrorPairs(voxels: Voxel[]) {
 }
 
 export const toWorld = (g: THREE.Vector3, out: THREE.Vector3) =>
-  out.set((g.x - C.x) * VS, (g.y - C.y - 0.6) * VS, (g.z - C.z) * VS);
+  out.set((g.x - C.x) * VS, (g.y - C.y - 1.4) * VS, (g.z - C.z) * VS);
 
 /* ── Expressions ───────────────────────────────────────────────────
-   Drawn as lit pixels on the face screen. `dz`/`dy` shift the gaze
-   one pixel (−dz is screen-right); `blink` closes the neutral eyes. */
+   Drawn as lit pixels on the visor. Eyes are 2×2 squares; `dz`/`dy`
+   shift the gaze one pixel (−dz is screen-right); `blink` closes them
+   to a single row. */
 export type Expression =
   | "neutral"
   | "thinking"
@@ -156,49 +173,38 @@ export function eyeLit(
   blink: boolean,
 ) {
   return EYES_Z.some((ez, e) => {
-    const d = Math.abs(z - ez);
+    const inEye = z === ez || z === ez + 1;
     switch (expr) {
-      case "happy":
-        return (y === EYE_Y + 1 && z === ez) || (y === EYE_Y && d === 1);
-      case "surprised":
-        return d <= 1 && y >= EYE_Y - 1 && y <= EYE_Y + 1 && !(y === EYE_Y && d === 0);
-      case "love":
+      case "happy": // ◠ ◠
+        return (y === EYE_Y + 1 && inEye) || (y === EYE_Y && (z === ez - 1 || z === ez + 2));
+      case "surprised": // tall, wide-open
+        return inEye && y >= EYE_Y - 1 && y <= EYE_Y + 1;
+      case "love": {
+        const hz = HEARTS_Z[e];
+        const d = Math.abs(z - hz);
         return (y === EYE_Y + 1 && d === 1) || (y === EYE_Y && d <= 1) || (y === EYE_Y - 1 && d === 0);
+      }
       case "focused":
-        return y === EYE_Y + Math.max(0, dy) && Math.abs(z - (ez + dz)) <= 1;
+        return y === EYE_Y + Math.max(0, dy) && (z === ez + dz || z === ez + dz + 1);
       case "sleepy":
-        return y === EYE_Y - 1 && d <= 1;
+        return y === EYE_Y - 1 && inEye;
       case "wink":
-        if (e === 1) return y === EYE_Y && d <= 1;
+        if (e === 1) return y === EYE_Y && inEye;
       // falls through: the other eye stays open
       default: {
         const cz = ez + dz;
         const cy = EYE_Y + dy;
-        return z === cz && (blink ? y === cy : y === cy || y === cy + 1);
+        const col = z === cz || z === cz + 1;
+        return col && (blink ? y === cy : y === cy || y === cy + 1);
       }
     }
   });
 }
 
-/** Mouth pixels, drawn under the eyes; none where the eyes need the row. */
+/** Mouth pixels: only a smile, under happy eyes. */
 export function mouthLit(expr: Expression, y: number, z: number) {
-  if (y !== EYE_Y - 1) return false;
-  switch (expr) {
-    case "neutral":
-    case "thinking":
-    case "focused":
-      return z === C.z;
-    case "happy":
-    case "wink":
-      return Math.abs(z - C.z) <= 1;
-    default:
-      return false;
-  }
+  return (expr === "happy" || expr === "wink") && y === EYE_Y - 1 && Math.abs(z - C.z) <= 1;
 }
-
-/** Cheek pixels: the outer corners of the bottom row. */
-export const isCheek = (y: number, z: number) =>
-  y === EYE_Y - 1 && (z === SCREEN.z0 || z === SCREEN.z1);
 
 /** How far the face screen sits back into the head, in voxels. */
 export const SCREEN_RECESS = 0.3;

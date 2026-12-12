@@ -18,7 +18,6 @@ import {
   character,
   eyeLit,
   flowTexture,
-  isCheek,
   mirrorPairs,
   mouthLit,
   toWorld,
@@ -36,7 +35,7 @@ import {
    ── Two skins, driven by `tone` (0 = on light ground, 1 = on dark) ──
      light: a solid black body, a white face screen, black eyes
      dark:  a white body, a dark screen, blue eyes, pixel seams
-   Ear pods and antenna tip always wear the blue gradient; cheeks and
+   Ear pods, hands and antenna tip always wear the blue gradient; the
    status lights are blue pixels.
 
    ── The rebuild ──
@@ -71,7 +70,7 @@ const EYE_BLACK = "#0B0B0C";
 const SWEEP = 3; // stagger; each cube travels over 1/(1+SWEEP) of the tone ramp
 const SWING = 0.55; // how far a cube swings out from the body mid-flight (world units)
 
-const isAccent = (k: string) => k === "ear";
+const isAccent = (k: string) => k === "ear" || k === "hand";
 
 type Skin = {
   body: THREE.Color;
@@ -167,7 +166,7 @@ const AgentModel = forwardRef<AgentHandle>(function AgentModel(_, ref) {
       const rest = (vx: Voxel, pose: Pose, out: THREE.Vector3) => {
         toWorld(vx.g, out);
         if (vx.kind === "screen") out.x -= SCREEN_RECESS * VS;
-        if (vx.kind === "arm") out.y += (vx.side === -1 ? pose.wave : pose.waveLeft) * VS;
+        if (vx.kind === "arm" || vx.kind === "hand") out.y += (vx.side === -1 ? pose.wave : pose.waveLeft) * VS;
         return out;
       };
 
@@ -178,7 +177,6 @@ const AgentModel = forwardRef<AgentHandle>(function AgentModel(_, ref) {
             const [y, z] = vx.face!;
             if (eyeLit(pose.expr, y, z, pose.dz, pose.dy, pose.blink) || mouthLit(pose.expr, y, z))
               return out.copy(skin.eye);
-            if (isCheek(y, z)) return out.copy(skin.accent);
             return out.copy(y % 2 ? skin.screen : skin.screenAlt);
           }
           case "led": {
@@ -191,6 +189,7 @@ const AgentModel = forwardRef<AgentHandle>(function AgentModel(_, ref) {
           case "dot":
             return out.copy(skin.accent);
           case "vent":
+          case "panel":
             return out.copy(skin.body).multiplyScalar(0.55);
           case "limb":
           case "stem":

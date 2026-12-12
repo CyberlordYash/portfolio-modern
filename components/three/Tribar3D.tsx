@@ -45,7 +45,39 @@ const WAVE = [0.44, 0.56];
 const THINK = [0.5, 0.66];
 const HAPPY = [0.66, 0.74];
 const DOCK = [0.78, 0.94];
-const SCALE = [0.78, 1.25]; // sitting in the name, then mid-track
+const GROW = [0.1, 0.5]; // from fitted-in-the-name to full size
+const MID_SCALE = 1.25; // full size, relative to the Rig's zoom
+const CHAR_W = 5.4; // projected width in world units, ear pod to ear pod
+const FIT_W = 1.2; // may overlap the letters a little either side (side by side)
+const FIT_H = 1.15;
+
+/* Where the name's two words are, for fitting the agent between them.
+   Hero.tsx tags both layouts (side by side, stacked); only the visible
+   one has a size. */
+function nameGap() {
+  const parts = Array.from(document.querySelectorAll<HTMLElement>("[data-name-part]"))
+    .map((el) => ({ part: el.dataset.namePart, r: el.getBoundingClientRect() }))
+    .filter((x) => x.r.width > 0);
+  const a = parts.find((x) => x.part === "first")?.r;
+  const b = parts.find((x) => x.part === "last")?.r;
+  if (!a || !b) return null;
+  if (b.top >= a.bottom - 4) {
+    // Stacked (phones, portrait tablets): sit in the gap between lines.
+    return {
+      x: (a.left + b.right) / 2,
+      y: (a.bottom + b.top) / 2,
+      w: Math.min(b.right - a.left, window.innerWidth) * 0.6,
+      h: b.top - a.bottom,
+    };
+  }
+  // Side by side: sit in the gap between the words.
+  return {
+    x: (a.right + b.left) / 2,
+    y: (a.top + a.bottom + b.top + b.bottom) / 4,
+    w: (b.left - a.right) * FIT_W,
+    h: ((a.height + b.height) / 2) * FIT_H,
+  };
+}
 
 function Rig() {
   const { camera, size } = useThree();
@@ -71,7 +103,8 @@ function Agent({ progress }: { progress?: MotionValue<number> }) {
   const reduced = usePrefersReducedMotion();
   const look = useRef({ x: 0, y: 0 });
   const pointer = useRef({ x: 0, y: 0 });
-  const { camera, size } = useThree();
+  const { camera, gl } = useThree();
+  const fit = useRef<{ x?: number; y?: number; s: number }>({ s: 0.8 });
   const pose = useMemo<Pose>(
     () => ({
       tone: 0,
@@ -136,24 +169,51 @@ function Agent({ progress }: { progress?: MotionValue<number> }) {
     pose.tipPulse = thinking && !reduced ? 1 + Math.sin(now * 6) * 0.08 : 1;
     model.current?.update(pose);
 
-    /* ── Framing ──
-       In the name it sits lifted and shifted (the CSS `.mark-offset`
-       pulls the canvas left; this cancels it). Both corrections ease
-       out as it moves to centre. Then the dock flies it to the
-       companion's corner at the companion's size. */
+    /* ── Framing, in screen pixels ──
+       Three places: fitted into the gap in the name (measured from the
+       DOM, so it holds at every viewport and layout), the centre of the
+       stage, and the companion's corner. Converted to world units
+       through the canvas's own rect, so the CSS offset on the canvas
+       (`.mark-offset`) never needs correcting by hand. */
     const zoom = (camera as THREE.OrthographicCamera).zoom || 1;
+    const cr = gl.domElement.getBoundingClientRect();
+    const cx = cr.left + cr.width / 2;
+    const cy = cr.top + cr.height / 2;
+    const vw = document.documentElement.clientWidth;
+
     const centre = easeInOut(track(p, CENTRE, [0, 1]));
     const dock = easeInOut(track(p, DOCK, [0, 1]));
-    const dockScale = buddyPx(size.width) / (CHAR_H * zoom);
-    g.scale.setScalar(THREE.MathUtils.lerp(track(p, [0, 0.62], SCALE), dockScale, dock));
-    const cssShift =
-      size.width >= 1024 ? Math.min(Math.max(38.4, size.width * 0.115), 248) * 0.6 : 0;
-    const dockDx = size.width / 2 - DOCK_RIGHT;
-    const dockDy = size.height / 2 - size.height * DOCK_Y;
+    if (centre < 1) {
+      const gap = nameGap();
+      if (gap) {
+        fit.current.x = gap.x;
+        fit.current.y = gap.y;
+        fit.current.s = THREE.MathUtils.clamp(
+          Math.min(gap.h / (CHAR_H * zoom), gap.w / (CHAR_W * zoom)),
+          0.3,
+          MID_SCALE,
+        );
+      }
+    }
+    const x = THREE.MathUtils.lerp(
+      THREE.MathUtils.lerp(fit.current.x ?? vw / 2, vw / 2, centre),
+      vw - DOCK_RIGHT,
+      dock,
+    );
+    const y = THREE.MathUtils.lerp(
+      THREE.MathUtils.lerp(fit.current.y ?? cy, cy, centre),
+      window.innerHeight * DOCK_Y,
+      dock,
+    );
+    const grow = easeInOut(track(p, GROW, [0, 1]));
+    const dockScale = buddyPx(vw) / (CHAR_H * zoom);
+    g.scale.setScalar(
+      THREE.MathUtils.lerp(THREE.MathUtils.lerp(fit.current.s, MID_SCALE, grow), dockScale, dock),
+    );
     g.position
-      .set(0, ((size.height * 0.08) / zoom) * (1 - centre), 0)
-      .addScaledVector(SCREEN_RIGHT, (cssShift * centre + dockDx * dock) / zoom)
-      .addScaledVector(SCREEN_UP, (dockDy * dock) / zoom);
+      .set(0, 0, 0)
+      .addScaledVector(SCREEN_RIGHT, (x - cx) / zoom)
+      .addScaledVector(SCREEN_UP, (cy - y) / zoom);
   });
 
   return (

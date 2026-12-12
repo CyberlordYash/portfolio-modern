@@ -281,6 +281,7 @@ const Hero = () => {
                  mark's left edge. In em, so the overlap holds its
                  proportion as the clamped face size changes. */
               style={{ translateX: "0.24em", translateY: "-0.15em" }}
+              data-name-part="first"
             >
               Yash
             </motion.span>
@@ -292,6 +293,7 @@ const Hero = () => {
               transition={{ duration: 1.3, delay: 0.12, ease: EASE }}
               /* Mirrored: the S crosses under the mark's right edge. */
               style={{ translateX: "-0.24em", translateY: "0.15em" }}
+              data-name-part="last"
             >
               Sachan
             </motion.span>
@@ -324,7 +326,7 @@ const Hero = () => {
                rather than collapsing on a small phone. */
             style={{
               fontSize: "19vw",
-              gap: "0.42em",
+              gap: "0.9em",
               opacity: wordOpacity,
               scale: wordScale,
             }}
@@ -335,6 +337,7 @@ const Hero = () => {
               animate={ready ? { opacity: 1, y: 0 } : undefined}
               transition={{ duration: 1.3, ease: EASE }}
               style={{ translateX: "-0.04em" }}
+              data-name-part="first"
             >
               Yash
             </motion.span>
@@ -345,6 +348,7 @@ const Hero = () => {
               animate={ready ? { opacity: 1, y: 0 } : undefined}
               transition={{ duration: 1.3, delay: 0.12, ease: EASE }}
               style={{ translateX: "0.04em" }}
+              data-name-part="last"
             >
               Sachan
             </motion.span>

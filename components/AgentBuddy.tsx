@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef } from "react";
+import React, { useEffect, useMemo, useRef, type RefObject } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { track, usePrefersReducedMotion } from "@/components/three/voxel";
@@ -48,10 +48,16 @@ const SECTION_MOOD: [string, Expression][] = [
   ["contact", "love"],
 ];
 const STARTLE_SPEED = 38; // px per frame
+/* On reaching Experience — the moment it lands in the corner from the
+   hero — it says hello: a short bubble beside it, a smile and a wave.
+   Nowhere else. Re-arms only when it goes back into the hero. */
+const HELLO = "Hello";
+const HELLO_FOR = 2.6; // seconds
+const TYPE_RATE = 12; // characters per second
 const SLEEP_AFTER = 9; // seconds without input
 
 type Page = {
-  sections: { el: HTMLElement; mood: Expression }[];
+  sections: { id: string; el: HTMLElement; mood: Expression }[];
   blocks: HTMLElement[];
   home: HTMLElement | null;
 };
@@ -62,13 +68,19 @@ function Rig() {
     const cam = camera as THREE.OrthographicCamera;
     cam.position.copy(VIEW_AXIS).multiplyScalar(80);
     cam.lookAt(0, 0, 0);
-    cam.zoom = buddyPx(window.innerWidth) / CHAR_H;
+    cam.zoom = buddyPx(document.documentElement.clientWidth) / CHAR_H;
     cam.updateProjectionMatrix();
   }, [camera, size.width, size.height]);
   return null;
 }
 
-function Buddy() {
+function Buddy({
+  bubble,
+  bubbleText,
+}: {
+  bubble: RefObject<HTMLDivElement>;
+  bubbleText: RefObject<HTMLSpanElement>;
+}) {
   const group = useRef<THREE.Group>(null);
   const model = useRef<AgentHandle>(null);
   const reduced = usePrefersReducedMotion();
@@ -87,6 +99,9 @@ function Buddy() {
     startledAt: -10,
     expr: "neutral" as Expression,
     exprAt: 0,
+    helloAt: -1,
+    shown: -1,
+    bubbleDark: false,
   });
   const pose = useMemo<Pose>(
     () => ({
@@ -111,7 +126,7 @@ function Buddy() {
     page.current = {
       sections: SECTION_MOOD.flatMap(([id, mood]) => {
         const el = document.getElementById(id);
-        return el ? [{ el, mood }] : [];
+        return el ? [{ id, el, mood }] : [];
       }),
       blocks: Array.from(document.querySelectorAll<HTMLElement>("[data-tone-block]")),
       home: document.getElementById("home"),
@@ -143,18 +158,33 @@ function Buddy() {
     st.lastY = sy;
     st.vel += (raw - st.vel) * Math.min(1, delta * 10);
     if (Math.abs(raw) > 0.5) st.lastInput = wall;
-    if (!g.visible) return;
+    if (!g.visible) {
+      st.helloAt = -1;
+      if (bubble.current) bubble.current.style.opacity = "0";
+      return;
+    }
 
     const vh = window.innerHeight;
-    const anchorY = size.height * DOCK_Y;
+    const anchorY = window.innerHeight * DOCK_Y; // matches the hero's dock
 
     /* ── Where are we ── mood from the section at mid-screen, tone from
        the block behind the character. Over the hero it's always dark. */
     let mood: Expression = "neutral";
+    let section = "";
     for (const sec of page.current.sections) {
       const r = sec.el.getBoundingClientRect();
-      if (r.top <= vh * 0.45 && r.bottom > vh * 0.45) mood = sec.mood;
+      if (r.top <= vh * 0.45 && r.bottom > vh * 0.45) {
+        mood = sec.mood;
+        section = sec.id;
+      }
     }
+    // Hello happens once per arrival, and only if it arrives at
+    // Experience (the hand-off from the hero). Arriving anywhere else —
+    // a deep link, a reload mid-page — it stays quiet.
+    if (st.helloAt < 0 && pose.opacity > 0.98)
+      st.helloAt = section === "work" || section === "" ? now : now - HELLO_FOR - 1;
+    const helloFor = st.helloAt < 0 ? Infinity : now - st.helloAt;
+    const hello = helloFor < HELLO_FOR;
     let toneTarget = 1;
     for (const b of page.current.blocks) {
       const r = b.getBoundingClientRect();
@@ -167,6 +197,7 @@ function Buddy() {
     let expr = mood;
     if (wall - st.startledAt < 0.6) expr = "surprised";
     else if (wall - st.lastInput > SLEEP_AFTER) expr = "sleepy";
+    if (hello) expr = "happy";
     if (expr !== st.expr) {
       st.expr = expr;
       st.exprAt = now;
@@ -195,6 +226,8 @@ function Buddy() {
     pose.wave = 0;
     pose.waveLeft =
       expr === "love" && !reduced ? Math.sin(now * 9) * 0.9 * (Math.sin(now * 1.2) > 0 ? 1 : 0) : 0;
+    if (hello && !reduced)
+      pose.waveLeft = Math.sin(helloFor * 9) * 0.9 * Math.sin((helloFor / HELLO_FOR) * Math.PI);
     pose.think = thinking ? Math.min(3, since * 1.6) : 0;
     pose.tipPulse = thinking && !reduced ? 1 + Math.sin(now * 6) * 0.08 : 1;
     model.current?.update(pose);
@@ -217,6 +250,35 @@ function Buddy() {
       .addScaledVector(SCREEN_RIGHT, dx / zoom)
       .addScaledVector(SCREEN_UP, dyPx / zoom);
     g.quaternion.setFromAxisAngle(VIEW_AXIS, st.lean);
+
+    /* ── Hello bubble ── to the agent's left (the page side), tail
+       pointing at it, inked for the block behind it. */
+    const el = bubble.current;
+    const txt = bubbleText.current;
+    if (el && txt) {
+      const o = hello
+        ? Math.min(1, helloFor / 0.25) * Math.min(1, (HELLO_FOR - helloFor) / 0.4) * pose.opacity
+        : 0;
+      el.style.opacity = String(o);
+      if (o > 0) {
+        const n = reduced ? HELLO.length : Math.min(HELLO.length, Math.floor((helloFor - 0.15) * TYPE_RATE));
+        if (n !== st.shown) {
+          txt.textContent = HELLO.slice(0, Math.max(0, n));
+          st.shown = n;
+        }
+        const dark = st.tone > 0.5;
+        if (dark !== st.bubbleDark) {
+          st.bubbleDark = dark;
+          el.style.setProperty("--b-ink", dark ? "241 241 242" : "11 11 12");
+          el.style.setProperty("--b-paper", dark ? "12 12 13" : "242 242 243");
+          el.style.setProperty("--b-accent", dark ? "104 124 255" : "26 50 255");
+        }
+        const px = buddyPx(document.documentElement.clientWidth);
+        const right = DOCK_RIGHT + px * 0.62; // from the strip's right edge
+        const top = anchorY + drift + st.lag - px * 0.18;
+        el.style.transform = `translate(${STRIP_W - right}px, ${top}px) translate(-100%, -50%) translateX(${(1 - o) * 6}px)`;
+      }
+    }
   });
 
   return (
@@ -227,6 +289,8 @@ function Buddy() {
 }
 
 export default function AgentBuddy() {
+  const bubble = useRef<HTMLDivElement>(null);
+  const bubbleText = useRef<HTMLSpanElement>(null);
   return (
     <div
       aria-hidden
@@ -241,8 +305,42 @@ export default function AgentBuddy() {
         style={{ background: "transparent", pointerEvents: "none" }}
       >
         <Rig />
-        <Buddy />
+        <Buddy bubble={bubble} bubbleText={bubbleText} />
       </Canvas>
+      <div
+        ref={bubble}
+        className="absolute left-0 top-0 whitespace-nowrap"
+        style={
+          {
+            opacity: 0,
+            willChange: "transform, opacity",
+            "--b-ink": "241 241 242",
+            "--b-paper": "12 12 13",
+            "--b-accent": "104 124 255",
+          } as React.CSSProperties
+        }
+      >
+        <div
+          className="micro relative rounded-[4px] border px-3 py-2"
+          style={{
+            fontSize: "0.75rem",
+            letterSpacing: "0.14em",
+            color: "rgb(var(--b-ink))",
+            background: "rgb(var(--b-paper))",
+            borderColor: "rgb(var(--b-ink) / 0.85)",
+          }}
+        >
+          <span ref={bubbleText} />
+          <span
+            className="ml-1 inline-block h-[0.95em] w-[0.5em] animate-pulse align-[-0.12em]"
+            style={{ background: "rgb(var(--b-accent))" }}
+          />
+          <span
+            className="absolute -right-[5px] top-1/2 h-[9px] w-[9px] -translate-y-1/2 rotate-45 border-r border-t"
+            style={{ background: "rgb(var(--b-paper))", borderColor: "rgb(var(--b-ink) / 0.85)" }}
+          />
+        </div>
+      </div>
     </div>
   );
 }
