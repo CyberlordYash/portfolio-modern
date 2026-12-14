@@ -15,6 +15,7 @@ import {
   VOXEL,
   VS,
   Y_AXIS,
+  SCREEN_UP,
   character,
   core,
   eyeLit,
@@ -74,10 +75,15 @@ export type Pose = {
   compact?: number;
   /** Extra body turn, radians (the hero spins during the transformation). */
   spin?: number;
-  /** Walk cycle: step phase (radians) and stride amount 0..1. */
-  step?: number;
-  stride?: number;
+  /** Disintegrate-and-reassemble flight between two placements. When
+      set, the parent leaves its group at identity and each cube is
+      placed in the parent's space: it leaves the agent drawn at `a`
+      (scale `sa`), bursts out, streams across tumbling, and lands in
+      the agent drawn at `b` (scale `sb`). `t` runs 0 → 1. */
+  flight?: Flight;
 };
+
+export type Flight = { a: THREE.Vector3; sa: number; b: THREE.Vector3; sb: number; t: number };
 
 export type AgentHandle = { update: (pose: Pose) => void };
 
@@ -89,6 +95,14 @@ const FOLD = Math.PI / 2; // how far a plate swings open
 const SPREAD = 0.9; // outward slide while folded, in voxels
 const PLATE = 3; // plate size, in voxels
 const RIPPLE = 0.08; // stagger of plates within a panel, centre outward
+
+const FLY_SPREAD = 0.45; // share of the flight over which cubes set off (and land)
+const LEAD_R = 2.6; // body radius used to order the sweep, world units
+const CURVE = 0.18; // bow of the shared path, as a share of its length
+const LIFT = 0.35; // lift-off from the body, world units at scale 1
+const TILT = 0.6; // max tilt in transit, radians (returns square)
+const SHRINK = 0.45; // cubes shrink by this much mid-flight, opening gaps
+const smoother = (x: number) => x * x * x * (x * (x * 6 - 15) + 10);
 
 const isAccent = (k: string) => k === "ear" || k === "hand";
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -233,6 +247,19 @@ const AgentModel = forwardRef<AgentHandle>(function AgentModel(_, ref) {
     return { plates, plateIdx, ripple, antenna, front };
   }, [voxels]);
 
+  /* Per-cube flight seeds (the last one is the antenna tip): a little
+     jitter on when it sets off, and the axis it tilts about. */
+  const seeds = useMemo(() => {
+    const h = (n: number) => Math.abs(Math.sin(n * 12.9898 + 78.233) * 43758.5453) % 1;
+    return Array.from({ length: voxels.length + 1 }, (_, i) => {
+      const r = (k: number) => h(i * 7.31 + k * 1.77);
+      return {
+        r: r(1),
+        axis: new THREE.Vector3(r(2) - 0.5, r(3) - 0.5, r(4) - 0.5).normalize(),
+      };
+    });
+  }, [voxels]);
+
   const geometry = useMemo(() => shadedCube(FACE_PX, FACE_PY, FACE_PZ), []);
   const material = useMemo(
     () => new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true }),
@@ -281,6 +308,14 @@ const AgentModel = forwardRef<AgentHandle>(function AgentModel(_, ref) {
       b: new THREE.Vector3(),
       cA: new THREE.Color(),
       cB: new THREE.Color(),
+      fv: new THREE.Vector3(),
+      fw: new THREE.Vector3(),
+      fdir: new THREE.Vector3(),
+      fAB: new THREE.Vector3(),
+      fC: new THREE.Vector3(),
+      transit: new THREE.Color(ACCENT_ON_DARK),
+      qT: new THREE.Quaternion(),
+      air: 0,
     };
   }, []);
 
@@ -292,12 +327,6 @@ const AgentModel = forwardRef<AgentHandle>(function AgentModel(_, ref) {
         toWorld(vx.g, out);
         if (vx.kind === "screen") out.x -= SCREEN_RECESS * VS;
         if (vx.kind === "arm" || vx.kind === "hand") out.y += (vx.side === -1 ? pose.wave : pose.waveLeft) * VS;
-        if (vx.kind === "limb" && pose.stride) {
-          // Feet step in turn: each lifts and swings forward, then plants.
-          const ph = (pose.step ?? 0) + (vx.g.z < 5 ? 0 : Math.PI);
-          out.y += Math.max(0, Math.sin(ph)) * 0.8 * VS * pose.stride;
-          out.x += Math.cos(ph) * 0.6 * VS * pose.stride;
-        }
         return out;
       };
 
@@ -360,6 +389,55 @@ const AgentModel = forwardRef<AgentHandle>(function AgentModel(_, ref) {
           const bootDark = ss(visor, 0.9, 1);
           const bootLight = 1 - ss(visor, 0, 0.1);
 
+          /* Flight: re-place the cube already set up in t.dummy (model
+             space) along its way from agent `a` to agent `b`.
+
+             Kept deliberate rather than explosive: the agent peels away
+             in a sweep, starting from the side facing the corner; every
+             cube rides the same gentle curve, so the pieces read as one
+             ribbon, not a cloud; each lifts off only slightly, tilts a
+             little and returns square; and lands in the same order, so
+             the corner agent assembles in a sweep too. In transit the
+             cubes take the accent (see the colour pass), then settle
+             back to their own colour as they lock in. */
+          const fl = pose.flight;
+          if (fl) {
+            t.fAB.copy(fl.b).sub(fl.a);
+            const dist = t.fAB.length();
+            t.fAB.divideScalar(dist || 1);
+            // One curve for every cube: bowed up off the straight line.
+            t.fC.copy(fl.a).add(fl.b).multiplyScalar(0.5).addScaledVector(SCREEN_UP, dist * CURVE);
+          }
+          const fly = (id: number) => {
+            if (!fl) return 0;
+            const d = t.dummy;
+            const sd = seeds[id];
+            // Lead: cubes on the side facing the corner go first.
+            const lead = clamp01(0.5 + d.position.dot(t.fAB) / (2 * LEAD_R));
+            const delay = ((1 - lead) * 0.8 + sd.r * 0.2) * FLY_SPREAD;
+            const u = clamp01((fl.t - delay) / (1 - FLY_SPREAD));
+            const move = smoother(u);
+            const air = Math.sin(Math.PI * move);
+            const sc = THREE.MathUtils.lerp(fl.sa, fl.sb, move);
+            // Rest places at either end, then a quadratic curve between
+            // them through the shared control point.
+            t.fv.copy(d.position).multiplyScalar(fl.sa).add(fl.a);
+            t.fw.copy(d.position).multiplyScalar(fl.sb).add(fl.b);
+            const k0 = (1 - move) * (1 - move);
+            const k1 = 2 * move * (1 - move);
+            const k2 = move * move;
+            t.fv.multiplyScalar(k0).addScaledVector(t.fC, k1).addScaledVector(t.fw, k2);
+            // A slight lift off the body as it leaves and onto it as it lands.
+            t.fdir.copy(d.position);
+            t.fdir.divideScalar(t.fdir.length() || 1);
+            t.fv.addScaledVector(t.fdir, LIFT * sc * air);
+            d.position.copy(t.fv);
+            t.qT.setFromAxisAngle(sd.axis, TILT * air);
+            d.quaternion.premultiply(t.qT);
+            d.scale.multiplyScalar(sc * (1 - SHRINK * air));
+            return air;
+          };
+
           /* Place instance `i`; returns how far it has flipped to the dark skin. */
           const place = (i: number) => {
             const vx = voxels[i];
@@ -373,7 +451,9 @@ const AgentModel = forwardRef<AgentHandle>(function AgentModel(_, ref) {
               t.dummy.quaternion.copy(t.q);
               const on = clamp01(pose.think - (vx.dot ?? 0));
               t.dummy.scale.setScalar(VS * VOXEL * on * on * (3 - 2 * on));
+              fly(i);
               t.dummy.updateMatrix();
+              t.air = 0;
               return pose.tone;
             }
 
@@ -400,6 +480,7 @@ const AgentModel = forwardRef<AgentHandle>(function AgentModel(_, ref) {
             const c = ss(f, 0.35, 0.65);
             const open = Math.max(0, p.out, p.fold);
             t.dummy.scale.setScalar(VS * p.k * THREE.MathUtils.lerp(1, VOXEL, c) * (1 - 0.12 * open));
+            t.air = fly(i);
             t.dummy.updateMatrix();
             return c;
           };
@@ -409,7 +490,8 @@ const AgentModel = forwardRef<AgentHandle>(function AgentModel(_, ref) {
             m.setMatrixAt(k, t.dummy.matrix);
             colour(voxels[i], pose, t.light, bootLight, t.cA);
             colour(voxels[i], pose, t.dark, bootDark, t.cB);
-            m.setColorAt(k, t.cA.lerp(t.cB, c));
+            // In transit the cube glints the accent, settling back as it lands.
+            m.setColorAt(k, t.cA.lerp(t.cB, c).lerp(t.transit, t.air * 0.9));
           });
           accentIdx.forEach((i, k) => {
             place(i);
@@ -446,14 +528,18 @@ const AgentModel = forwardRef<AgentHandle>(function AgentModel(_, ref) {
             if (p) t.a.addScaledVector(p.n, p.dist * VS * k * p.out);
             t.a.applyQuaternion(t.q);
             t.a.y += pose.lift;
-            tp.position.copy(t.a);
-            tp.quaternion.copy(t.q);
-            tp.scale.setScalar(VS * 1.25 * k * pose.tipPulse);
+            t.dummy.position.copy(t.a);
+            t.dummy.quaternion.copy(t.q);
+            t.dummy.scale.setScalar(VS * 1.25 * k * pose.tipPulse);
+            fly(voxels.length);
+            tp.position.copy(t.dummy.position);
+            tp.quaternion.copy(t.dummy.quaternion);
+            tp.scale.copy(t.dummy.scale);
           }
         },
       };
     },
-    [voxels, tip, coreCells, rig, mainIdx, accentIdx, material, gradient, tmp],
+    [voxels, tip, coreCells, rig, seeds, mainIdx, accentIdx, material, gradient, tmp],
   );
 
   return (

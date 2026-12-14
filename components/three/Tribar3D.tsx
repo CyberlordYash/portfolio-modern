@@ -15,7 +15,6 @@ import {
   LOOK_YAW,
   SCREEN_RIGHT,
   SCREEN_UP,
-  VIEW_AXIS,
   agentBus,
   buddyPx,
 } from "./pixelAgent";
@@ -38,8 +37,9 @@ import {
      0.62 → 0.72  it thinks: eyes glance up at a thought forming dot by
                   dot above it.
      0.72 → 0.77  done — happy ^ ^ eyes.
-     0.78 → 0.94  it shrinks and walks on its little feet to the
-                  bottom-right corner, where
+     0.77 → 0.91  it disintegrates at centre stage — every cube bursts
+                  out, streams to the bottom-right corner tumbling, and
+                  reassembles there at the companion's size, where
                   the companion (AgentBuddy) takes over at the same size
                   and position as this one fades out.
 ══════════════════════════════════════════════════════════════════ */
@@ -49,8 +49,7 @@ const TONE = [0.08, 0.58]; // the transformation, compact black → full-size wh
 const WAVE = [0.56, 0.66];
 const THINK = [0.62, 0.72];
 const HAPPY = [0.72, 0.77];
-const DOCK = [0.78, 0.94];
-const WALK_STEPS = 10; // steps taken on the way to the corner
+const DOCK = [0.77, 0.91]; // ends before HANDOFF so it lands whole
 /* ── At the top of the page ──
    Once the loader clears it says hi — a wave, a hop and a smile, no
    text — then every few seconds plays one small action from IDLE
@@ -131,6 +130,7 @@ function Agent({ progress, ready }: { progress?: MotionValue<number>; ready: boo
   const pointer = useRef({ x: 0, y: 0 });
   const { camera, gl } = useThree();
   const fit = useRef<{ x?: number; y?: number; s: number }>({ s: 0.8 });
+  const flight = useMemo(() => ({ a: new THREE.Vector3(), b: new THREE.Vector3() }), []);
   const top = useRef({
     hiAt: -1, // clock time the hello starts; −1 = armed
     readyAt: -1,
@@ -204,28 +204,6 @@ function Agent({ progress, ready }: { progress?: MotionValue<number>; ready: boo
     const wave = track(p, WAVE, [0, 1]);
     pose.wave = Math.sin(wave * Math.PI * 4) * Math.sin(wave * Math.PI) * 0.9;
     pose.tipPulse = thinking && !reduced ? 1 + Math.sin(now * 6) * 0.08 : 1;
-
-    /* ── Walk to the corner ── on the way to the dock it walks on its
-       little feet: steps tied to scroll distance (so it only walks while
-       it moves), a bounce per step, arms swinging against the legs, a
-       slight side-to-side rock, turned and looking where it's going. */
-    const walkT = track(p, DOCK, [0, 1]);
-    const walk = reduced ? 0 : Math.min(1, walkT / 0.1, (1 - walkT) / 0.1);
-    let rock = 0;
-    pose.stride = walk;
-    if (walk > 0) {
-      const ph = walkT * WALK_STEPS * Math.PI;
-      pose.step = ph;
-      pose.lift += Math.abs(Math.sin(ph)) * 0.22 * walk;
-      pose.wave = Math.sin(ph) * 0.35 * walk;
-      pose.waveLeft = -Math.sin(ph) * 0.35 * walk;
-      pose.lookYaw += 0.45 * walk;
-      pose.dz = -1;
-      pose.dy = -1;
-      pose.expr = "neutral";
-      pose.blink = false;
-      rock = Math.sin(ph) * 0.07 * walk;
-    }
 
     /* ── At the top: hello, then small idle actions ── */
     const tp = top.current;
@@ -351,13 +329,32 @@ function Agent({ progress, ready }: { progress?: MotionValue<number>; ready: boo
     const dockScale = buddyPx(vw) / (CHAR_H * zoom);
 
     pose.compact = fit.current.s / MID_SCALE;
-    g.scale.setScalar(THREE.MathUtils.lerp(MID_SCALE, dockScale, dock));
+
+    /* Between centre stage and the corner the agent comes apart and
+       reassembles: the group sits at identity and the model places
+       every cube itself between the two placements. */
+    const flightT = track(p, DOCK, [0, 1]);
+    const toW = (px: number, py: number, out: THREE.Vector3) =>
+      out
+        .set(0, 0, 0)
+        .addScaledVector(SCREEN_RIGHT, (px - cx) / zoom)
+        .addScaledVector(SCREEN_UP, (cy - py) / zoom);
+    if (!reduced && flightT > 0 && flightT < 1) {
+      pose.flight = {
+        a: toW(vw / 2, cy, flight.a),
+        sa: MID_SCALE,
+        b: toW(vw - DOCK_RIGHT, window.innerHeight * DOCK_Y, flight.b),
+        sb: dockScale,
+        t: flightT,
+      };
+      g.position.set(0, 0, 0);
+      g.scale.setScalar(1);
+    } else {
+      pose.flight = undefined;
+      g.scale.setScalar(THREE.MathUtils.lerp(MID_SCALE, dockScale, dock));
+      toW(x, y, g.position);
+    }
     model.current?.update(pose);
-    g.position
-      .set(0, 0, 0)
-      .addScaledVector(SCREEN_RIGHT, (x - cx) / zoom)
-      .addScaledVector(SCREEN_UP, (cy - y) / zoom);
-    g.quaternion.setFromAxisAngle(VIEW_AXIS, rock);
   });
 
   return (
