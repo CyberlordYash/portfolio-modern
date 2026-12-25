@@ -15,6 +15,7 @@ import Skills from "@/components/Skills";
 import TerminalSnake from "./TerminalSnake";
 import { Mask, Rise, EASE } from "@/components/ui/Reveal";
 import { useLoaderDone } from "@/lib/loader-ready";
+import { scrollToTarget, lockScroll } from "@/lib/smooth-scroll";
 
 import RoleCards from "./RoleCards";
 const AgentBuddy = dynamic(() => import("@/components/AgentBuddy"), { ssr: false });
@@ -64,7 +65,7 @@ const links = [
 function go(id: string) {
   return (e: React.MouseEvent) => {
     e.preventDefault();
-    document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
+    scrollToTarget(id);
   };
 }
 
@@ -288,8 +289,10 @@ function MobileMenu({
     if (!open) return;
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+    lockScroll(true);
     return () => {
       document.body.style.overflow = prev;
+      lockScroll(false);
     };
   }, [open]);
 

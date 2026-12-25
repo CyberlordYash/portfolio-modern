@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { EASE, Rise } from "@/components/ui/Reveal";
 import { ErrorLine, FIELD, PageFoot, PageHead, SOLID, TopBar } from "@/components/ui/Folio";
 import type { BlogPost } from "@/lib/blog-store";
+import { scrollToTarget } from "@/lib/smooth-scroll";
 
 type DraftPost = {
   id: string | null;
@@ -408,7 +409,7 @@ export default function BlogsPage() {
                               summary: post.summary,
                               content: post.content,
                             });
-                            window.scrollTo({ top: 0, behavior: "smooth" });
+                            scrollToTarget(0);
                           }}
                           className="elink micro text-ink"
                         >

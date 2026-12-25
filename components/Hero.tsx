@@ -154,8 +154,17 @@ const Hero = () => {
         }),
       );
     tick();
-    const id = setInterval(tick, 1000);
-    return () => clearInterval(id);
+    // HH:MM only changes on the minute — re-rendering the hero every
+    // second was a needless reconcile under the scroll-linked stage.
+    let id: ReturnType<typeof setInterval> | undefined;
+    const align = setTimeout(() => {
+      tick();
+      id = setInterval(tick, 60_000);
+    }, 60_000 - (Date.now() % 60_000) + 50);
+    return () => {
+      clearTimeout(align);
+      if (id) clearInterval(id);
+    };
   }, []);
 
   return (

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Rise } from "@/components/ui/Reveal";
+import { scrollToTarget } from "@/lib/smooth-scroll";
 import { ErrorLine, FIELD, PageHead, SOLID } from "@/components/ui/Folio";
 import type { WorklogEntry } from "@/lib/worklog-store";
 
@@ -111,7 +112,7 @@ export default function WorkJournal({ onUnauthorized }: { onUnauthorized?: () =>
 
   const handleEdit = (entry: WorklogEntry) => {
     setDraft({ id: entry.id, date: entry.date, title: entry.title, note: entry.note });
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    scrollToTarget(0);
   };
 
   const handleDelete = async (id: string) => {

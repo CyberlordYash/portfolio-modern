@@ -45,10 +45,17 @@ export function Rise({
   return (
     <M
       className={className}
-      initial={{ opacity: 0, y }}
-      whileInView={{ opacity: 1, y: 0 }}
+      initial={{ opacity: 0, y, filter: "blur(6px)" }}
+      whileInView={{ opacity: 1, y: 0, filter: "blur(0px)" }}
       viewport={VIEWPORT}
-      transition={{ duration: 0.9, delay, ease: EASE }}
+      transition={{
+        duration: 1,
+        delay,
+        ease: EASE,
+        // Focus pulls in a touch faster than the lift, so type is
+        // crisp before it lands rather than sharpening in place.
+        filter: { duration: 0.7, delay, ease: EASE },
+      }}
     >
       {children}
     </M>
@@ -166,8 +173,13 @@ export const staggerParent: Variants = {
 };
 
 export const staggerChild: Variants = {
-  hidden: { opacity: 0, y: 18 },
-  show: { opacity: 1, y: 0, transition: { duration: 0.85, ease: EASE } },
+  hidden: { opacity: 0, y: 18, filter: "blur(6px)" },
+  show: {
+    opacity: 1,
+    y: 0,
+    filter: "blur(0px)",
+    transition: { duration: 0.95, ease: EASE, filter: { duration: 0.7, ease: EASE } },
+  },
 };
 
 export function StaggerList({
