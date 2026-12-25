@@ -37,7 +37,7 @@
 :root,
 [data-tone="dark"] {
   color-scheme: dark;
-  --paper-rgb: 12 12 13;
+  --paper-rgb: 0 0 0;
   --ink-rgb: 241 241 242;
   --accent-rgb: 104 124 255;
 }

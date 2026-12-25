@@ -26,7 +26,7 @@ const mono = Space_Mono({
 // One theme, so one chrome colour — this used to be a light/dark pair
 // fixed up at runtime by the solar provider.
 export const viewport: Viewport = {
-  themeColor: "#0C0C0D",
+  themeColor: "#000000",
   width: "device-width",
   initialScale: 1,
   maximumScale: 5,
