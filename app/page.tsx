@@ -535,7 +535,7 @@ export default function Home() {
               /* No count here. Skills renders one derived from its own
                  data; a second, hand-typed copy just goes stale — this
                  one already said 19 tools when there were 20. */
-              note="Go · distributed systems · retrieval"
+              note="Go · C++ · Rust"
             />
             <Skills />
             <div className="mt-20">

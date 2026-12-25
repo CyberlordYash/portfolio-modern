@@ -1,8 +1,8 @@
 "use client";
 
-import React, { createRef, useEffect, useMemo, useRef, useState } from "react";
+import React, { createRef, useEffect, useMemo, useState } from "react";
 import Image, { type StaticImageData } from "next/image";
-import { motion, useScroll, useTransform } from "framer-motion";
+import { motion, useScroll } from "framer-motion";
 import { Mask, Rise, Draw } from "@/components/ui/Reveal";
 import { scrollToTarget } from "@/lib/smooth-scroll";
 
@@ -432,31 +432,15 @@ function useActiveJob(refs: React.RefObject<HTMLElement>[]) {
   return active;
 }
 
-/* A 2px accent hairline across the top of the viewport, filling as
-   you read through the roles. Visible only while inside them. */
-function ReadingLine({ target }: { target: React.RefObject<HTMLElement> }) {
-  const { scrollYProgress } = useScroll({ target, offset: ["start 45%", "end 55%"] });
-  const opacity = useTransform(scrollYProgress, [0, 0.01, 0.99, 1], [0, 1, 1, 0]);
-  return (
-    <motion.div
-      aria-hidden
-      className="block-mark pointer-events-none fixed inset-x-0 top-0 z-[60] h-[2px] origin-left"
-      style={{ scaleX: scrollYProgress, opacity }}
-    />
-  );
-}
-
 const Experience = () => {
   const refs = useMemo(() => JOBS.map(() => createRef<HTMLElement>()), []);
   const active = useActiveJob(refs);
-  const roles = useRef<HTMLDivElement>(null);
 
   return (
     <div>
-      <ReadingLine target={roles} />
       {/* Index + entries. The grid ends with the last role, so the
           sticky index releases before "Also worth knowing". */}
-      <div ref={roles} className="grid grid-cols-1 lg:grid-cols-12 lg:gap-x-10">
+      <div className="grid grid-cols-1 lg:grid-cols-12 lg:gap-x-10">
         <aside className="hidden lg:col-span-3 lg:block">
           <JobIndex active={active} refs={refs} />
         </aside>

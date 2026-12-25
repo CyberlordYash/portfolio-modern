@@ -5,22 +5,22 @@ import dynamic from "next/dynamic";
 import { useInView } from "framer-motion";
 import { Mask, Rise, Draw } from "@/components/ui/Reveal";
 import AIEngineering from "@/components/AIEngineering";
-import { SiTerraform, SiAnsible, SiGo, SiCplusplus } from "react-icons/si";
+import { SiTerraform, SiAnsible, SiGo, SiCplusplus, SiRust } from "react-icons/si";
 
 /* ══════════════════════════════════════════════════════════════════
    STACK
 
-   Two halves. The core — the two languages the work actually revolves
-   around — set large, with a sentence each explaining why. Then
+   Two halves. The core — Go, C++ and Rust, the languages the work
+   revolves around — set large, with a sentence each explaining why. Then
    everything else as a ruled index, grouped by domain.
 
-   Brand marks are kept only where they earn it: beside Go and C++,
+   Brand marks are kept only where they earn it: beside the core three,
    and in the infrastructure-as-code row. The index below stays plain
    text — at that density nineteen brand colours would be nineteen
    accents in a palette that allows one.
 
    The hierarchy also does something the old flat grid could not: it
-   says Go and C++ matter more than the other seventeen, which is the
+   says these three matter more than everything else, which is the
    single most useful thing this section can communicate.
 ══════════════════════════════════════════════════════════════════ */
 
@@ -40,7 +40,7 @@ const Skills = () => {
     <AIEngineering />
 
     {/* ══ Core ═══════════════════════════════════════════════════ */}
-    <div className="grid grid-cols-1 gap-x-10 gap-y-14 md:grid-cols-2">
+    <div className="grid grid-cols-1 gap-x-10 gap-y-14 md:grid-cols-3">
       {CORE.map((c, i) => (
         <div key={c.name} data-spark-anchor className="spark-stop">
           <Rise delay={i * 0.06}>
@@ -50,7 +50,7 @@ const Skills = () => {
           <div
             data-spark-point
             className="mt-4 flex items-center gap-[0.35em]"
-            style={{ fontSize: "clamp(2.5rem, 7vw, 5rem)" }}
+            style={{ fontSize: "clamp(2.5rem, 5.5vw, 5rem)" }}
           >
             <Rise delay={0.08 + i * 0.06} y={10}>
               <c.Icon aria-hidden className="h-[0.9em] w-[0.9em]" style={{ color: c.color }} />
@@ -63,7 +63,7 @@ const Skills = () => {
           <Draw delay={0.1 + i * 0.06} className="mt-6" />
 
           <Rise delay={0.16 + i * 0.06}>
-            <p className="copy mt-6 max-w-[42ch]">{c.desc}</p>
+            <p className="copy mt-6 max-w-[38ch]">{c.desc}</p>
           </Rise>
         </div>
       ))}
@@ -135,14 +135,21 @@ const CORE = [
     label: "Primary language",
     Icon: SiGo,
     color: "#00ADD8",
-    desc: "What I build production systems in — trading engines, real-time pipelines, distributed services. Chosen for its concurrency model and its predictable latency under load.",
+    desc: "My go-to for pretty much everything I ship. Trading engines, real-time pipelines, backend services. Goroutines make concurrency feel easy, and latency stays predictable even when things get busy.",
   },
   {
     name: "C++",
-    label: "Systems language",
+    label: "Performance language",
     Icon: SiCplusplus,
     color: "#00599C",
-    desc: "For the performance-critical paths — order books, memory-tight engines — and the language behind my competitive programming. Raw control, zero-cost abstractions.",
+    desc: "What I reach for when every microsecond counts, like order books and memory-tight engines. It's also the language I learned to think in through competitive programming.",
+  },
+  {
+    name: "Rust",
+    label: "Systems language",
+    Icon: SiRust,
+    color: "#CE422B",
+    desc: "I like it for the stuff where GC pauses just aren't okay. You get the speed without worrying about memory, and the compiler catches the nasty concurrency bugs before they ever run.",
   },
 ];
 
@@ -158,6 +165,7 @@ const DOMAINS = [
     techs: [
       { name: "Go", note: "Primary language — trading systems, services" },
       { name: "C++", note: "Low-latency paths, competitive programming" },
+      { name: "Rust", note: "Memory-safe systems code, no GC" },
       { name: "TypeScript", note: "Full-stack type safety" },
       { name: "Java", note: "Enterprise services, Spring ecosystem" },
       { name: "Python", note: "Tooling, automation, data scripts" },
