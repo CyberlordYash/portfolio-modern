@@ -105,7 +105,13 @@ function usePageState() {
     const toneObs = new IntersectionObserver(
       (entries) =>
         entries.forEach((e) => {
-          if (e.isIntersecting) setToneEl(e.target as HTMLElement);
+          const el = e.target as HTMLElement;
+          if (e.isIntersecting) return setToneEl(el);
+          /* A nested block (the white projects card) leaving the band
+             hands the masthead back to the block it sits in — that
+             parent never crossed a boundary, so it won't fire itself. */
+          const parent = el.parentElement?.closest<HTMLElement>("[data-tone-block]");
+          if (parent) setToneEl((cur) => (cur === el ? parent : cur));
         }),
       { threshold: 0, rootMargin: `-${MASTHEAD_H}px 0px -92% 0px` },
     );

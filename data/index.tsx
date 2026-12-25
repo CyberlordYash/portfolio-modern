@@ -128,8 +128,8 @@ export const gridItems = [
 export const projects = [
   {
     id: 9,
-    title: "Order Matching System",
-    des: "A high-performance order matching engine: price-time priority matching, Redis-backed state, NATS event streaming, and gRPC between services.",
+    title: "Order Management System",
+    des: "A high-performance order management system: price-time priority matching, Redis-backed state, NATS event streaming, and gRPC between services.",
     img: "/oms.webp",
     tag: "Trading infrastructure",
     year: "2025",
