@@ -19,6 +19,7 @@ const NAME = "yash sachan";
 const MAX = 18;
 const STEP = 85;
 const PAUSE = 900; // no key for this long means they have stopped
+const PHONE = "(max-width: 899px)";
 const useIso = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 const COMMANDS: Record<string, string> = {
@@ -45,6 +46,7 @@ export default function HeroType() {
   const [text, setText] = useState("");
   const [note, setNote] = useState<string | null>(null);
   const [size, setSize] = useState(0);
+  const [stacked, setStacked] = useState(false); // phones: a new line at the first space
 
   const cur = useRef("");
   const mine = useRef(false); // the visitor has taken over
@@ -193,19 +195,26 @@ export default function HeroType() {
   }, [ready, play, run, stop, write]);
 
   /* ── Fit: the name spans the page; longer input shrinks to stay on it ── */
-  const fitted = text.length > NAME.length ? text : NAME;
+  const rows = (t: string) => {
+    const at = stacked ? t.indexOf(" ") : -1;
+    return at < 0 ? [t] : [t.slice(0, at), t.slice(at + 1)];
+  };
+  const longest = (t: string) => Math.max(...rows(t).map((r) => r.length));
+  const fitted = longest(text) > longest(NAME) ? text : NAME;
+  const lines = rows(text);
   useIso(() => {
     const fit = () => {
       if (!line.current || !ruler.current) return;
+      setStacked(window.matchMedia(PHONE).matches);
       const w = line.current.clientWidth;
       const per = ruler.current.getBoundingClientRect().width / 100;
-      if (per) setSize(Math.min(w / (per + 0.17), window.innerHeight * 0.42));
+      if (per) setSize(Math.min(w / (per + 0.17), window.innerHeight * (stacked ? 0.16 : 0.42)));
     };
     fit();
     document.fonts.ready.then(fit);
     window.addEventListener("resize", fit);
     return () => window.removeEventListener("resize", fit);
-  }, [fitted]);
+  }, [fitted, stacked]);
 
   return (
     <section ref={root} id="home" className="hero" data-ready={ready || undefined}>
@@ -219,16 +228,18 @@ export default function HeroType() {
       <h1 className="sr-only">Yash Sachan, software engineer</h1>
       <div ref={line} className="hero__line" aria-hidden style={{ fontSize: size || undefined, opacity: size ? 1 : 0 }}>
         <span ref={ruler} className="hero__ruler">
-          {fitted}
+          {rows(fitted).join("\n")}
         </span>
-        <span className="hero__text">
-          {Array.from(text).map((c, i) => (
-            <span key={`${i}${c}`} className="hero__char">
-              {c}
-            </span>
-          ))}
-          <i className="hero__caret" />
-        </span>
+        {lines.map((row, r) => (
+          <span key={r} className="hero__text">
+            {Array.from(row).map((c, i) => (
+              <span key={`${i}${c}`} className="hero__char">
+                {c}
+              </span>
+            ))}
+            {r === lines.length - 1 && <i className="hero__caret" />}
+          </span>
+        ))}
       </div>
 
       {/* Speaks only to answer a command. */}

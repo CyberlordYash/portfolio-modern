@@ -28,6 +28,8 @@ export type Job = {
   company: string;
   short: string;
   logo: StaticImageData;
+  /** Light end of the gradient on the company's name. */
+  tint: string;
   role: string;
   location: string;
   period: string;
@@ -46,6 +48,7 @@ export const JOBS: Job[] = [
     company: "Zanskar Securities",
     short: "Zanskar",
     logo: LogoZanskar,
+    tint: "#8fb4ff",
     role: "Analyst · Software Engineer",
     location: "Bengaluru, India",
     period: "Jul 2025 — Present",
@@ -73,6 +76,7 @@ export const JOBS: Job[] = [
     company: "Onefinnet",
     short: "Onefinnet",
     logo: LogoOnefinnet,
+    tint: "#f2bf7a",
     role: "Software Engineering Intern",
     location: "Noida NCR, India",
     period: "Jan 2025 — Jun 2025",
@@ -98,6 +102,7 @@ export const JOBS: Job[] = [
     company: "Modulus Technologies",
     short: "Modulus",
     logo: LogoAmbill,
+    tint: "#86dcbc",
     role: "Software Engineering Intern",
     location: "Remote",
     period: "Jul 2024 — Oct 2024",

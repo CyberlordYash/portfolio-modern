@@ -18,7 +18,7 @@ import {
 } from "@/data/portfolio";
 import TerminalSnake from "@/app/TerminalSnake";
 import { Masthead } from "./Chrome";
-import { useScrollFrame } from "./useScrollFrame";
+import { useScrollFrame, useStill } from "./useScrollFrame";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
@@ -66,12 +66,12 @@ export function Duties() {
         </p>
         <div className="duties__card">
           {JOBS.map((j, i) => (
-            <div key={j.idx} className="jobcard" data-on={i === active || undefined} aria-hidden={i !== active}>
+            <div key={j.idx} className="jobcard" style={{ "--tint": j.tint } as React.CSSProperties} data-on={i === active || undefined} aria-hidden={i !== active}>
               <span className="jobcard__logo">
                 <Image src={j.logo} alt="" fill sizes="96px" />
               </span>
               <div>
-                <p className="jobcard__name">{j.company}</p>
+                <p className="jobcard__name tint">{j.company}</p>
                 <p className="cap">{j.role}</p>
                 <p className="cap cap--dim">
                   {j.period}
@@ -91,9 +91,9 @@ export function Duties() {
 
       <div className="duties__list">
         {JOBS.map((j, ji) => (
-          <div key={j.idx} id={`job-${j.idx}`} className="duties__job">
+          <div key={j.idx} id={`job-${j.idx}`} className="duties__job" style={{ "--tint": j.tint } as React.CSSProperties}>
             <header>
-              <h3>{j.company}</h3>
+              <h3 className="tint">{j.company}</h3>
               <p>{j.summary}</p>
             </header>
             <ol>
@@ -123,12 +123,50 @@ export function Duties() {
   );
 }
 
-/* ══ (05) AI engineering ═══════════════════════════════════════════ */
+/* ══ (05) AI engineering ═══════════════════════════════════════════
+   Claude's colour, as an accent only. Scrolling turns the spark and
+   walks the workflow. */
+const RAYS = 12;
+
 export function AI() {
+  const card = useRef<HTMLDivElement>(null);
+  const spark = useRef<SVGGElement>(null);
+  const box = useRef({ top: 0, h: 1 });
+  const [step, setStep] = useState(0);
+  const still = useStill();
+
+  useScrollFrame(
+    (scroll) => {
+      const vh = window.innerHeight;
+      // 0 as the card's middle enters the screen, 1 as it nears the top.
+      const p = clamp01((scroll + vh - box.current.top - box.current.h * 0.5) / (vh * 0.75));
+      setStep(Math.min(AI_WORKFLOW.length - 1, Math.floor(p * AI_WORKFLOW.length)));
+      if (spark.current) spark.current.style.transform = still ? "" : `rotate(${(p * 120).toFixed(2)}deg)`;
+    },
+    () => {
+      if (!card.current) return;
+      box.current = { top: card.current.getBoundingClientRect().top + window.scrollY, h: card.current.offsetHeight };
+    },
+    [still],
+  );
+
   return (
     <section id="ai" data-scene="ai" className="ai grid4">
-      <p className="cap sec">(05) AI engineering</p>
-      <div className="ai__main">
+      <div>
+        <p className="cap sec">(05) AI engineering</p>
+        <svg className="ai__spark" viewBox="-100 -100 200 200" aria-hidden>
+          <g ref={spark}>
+            {Array.from({ length: RAYS }, (_, i) => (
+              <path
+                key={i}
+                d={i % 2 ? "M-4 -8 L-7.5 -76 Q0 -83 7.5 -76 L4 -8Z" : "M-4 -8 L-8.5 -92 Q0 -100 8.5 -92 L4 -8Z"}
+                transform={`rotate(${i * (360 / RAYS)})`}
+              />
+            ))}
+          </g>
+        </svg>
+      </div>
+      <div ref={card} className="ai__main">
         <h2 className="big">
           I ship with agents,
           <br />
@@ -141,9 +179,9 @@ export function AI() {
           </p>
           <dl className="spec">
             {AI_WORKFLOW.map((w, i) => (
-              <div key={w.k}>
+              <div key={w.k} data-on={i === step || undefined}>
                 <dt>
-                  <span className="is-accent">{pad(i + 1)}</span> {w.k}
+                  <span>{pad(i + 1)}</span> {w.k}
                 </dt>
                 <dd>{w.v}</dd>
               </div>

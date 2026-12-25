@@ -21,6 +21,7 @@ const jobStops: Stop[] = JOBS.map((j) => ({
   kicker: j.period,
   tags: j.role,
   body: j.summary,
+  tint: j.tint,
   href: j.app.href,
   cta: j.app.cta,
   panel: <Image src={j.app.img} alt="" fill sizes="(max-width: 900px) 86vw, 40vw" className="shot" />,

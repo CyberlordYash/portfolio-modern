@@ -19,6 +19,8 @@ export type Stop = {
   kicker: string;
   tags: string;
   body: string;
+  /** Tints the name with a light gradient. */
+  tint?: string;
   href?: string;
   cta?: string;
   panel: React.ReactNode;
@@ -141,7 +143,6 @@ export default function Ride({
     >
       <h2 className="sr-only">{title}</h2>
       <div className="ride__stage">
-        <div className="ride__floor" aria-hidden />
         <div ref={track} className="ride__track">
           {stops.map((s, i) => {
             const link = s.href ? { href: s.href, target: "_blank", rel: "noopener noreferrer" } : null;
@@ -161,7 +162,7 @@ export default function Ride({
                 </header>
                 <div className="stop__word" data-ride={i}>
                   <p className="stop__body">{s.body}</p>
-                  <h3 className="stop__name" aria-label={s.name}>
+                  <h3 className={`stop__name ${s.tint ? "tint" : ""}`} style={{ "--tint": s.tint } as React.CSSProperties} aria-label={s.name}>
                     {s.name.slice(0, -1)}
                     <span>{s.name.slice(-1)}</span>
                   </h3>
