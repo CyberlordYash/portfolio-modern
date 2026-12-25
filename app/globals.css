@@ -24,7 +24,7 @@
    Everything else derives from those two colours by alpha, so the
    secondary/tertiary/hairline steps stay in correct relative
    contrast on either ground automatically. */
-:root,
+/* Dark is the default ground; light is opted into per block. */
 [data-tone="light"] {
   color-scheme: light;
   --paper-rgb: 242 242 243;
@@ -34,6 +34,7 @@
   --accent-rgb: 26 50 255;
 }
 
+:root,
 [data-tone="dark"] {
   color-scheme: dark;
   --paper-rgb: 12 12 13;
@@ -429,7 +430,7 @@ html,
   font-family: var(--font-mono), ui-monospace, monospace;
   font-size: var(--t-micro);
   line-height: 1.4;
-  letter-spacing: 0.2em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   font-variant-numeric: tabular-nums;
   color: var(--ink-3);

@@ -5,23 +5,9 @@ import "./globals.css";
 import PageLoader from "@/components/PageLoader";
 import SmoothScroll from "@/components/SmoothScroll";
 
-/* ── Type pairing ────────────────────────────────────────────────
-   Two faces, and the contrast between them is the whole system.
-
-   Inter Tight is the grotesk, and it is loaded *with its italics* on
-   purpose: headings are set as a roman first line answered by an
-   italic second line, so the italic is structural here rather than
-   decorative. Light weights (300) carry the display sizes — the
-   earlier pass used 600 uppercase, which read as a poster shouting.
-
-   Space Mono handles every piece of marginalia: nav, section labels,
-   dates, indices, captions. It is a quirky face rather than a neutral
-   one, which is deliberate — a perfectly plain mono next to a plain
-   grotesk gives a page no voice at all.
-
-   Quicksand and Orbitron are gone. Legacy call sites naming them are
-   aliased onto the grotesk in globals.css, so the sub-pages stay
-   styled while the remaining sections are converted. */
+/* Inter Tight carries everything you read: light at display sizes, with
+   its true italic answering on the second line of a heading. Space Mono
+   handles captions, labels and small print. */
 const display = Inter_Tight({
   subsets: ["latin"],
   variable: "--font-display",
@@ -40,7 +26,7 @@ const mono = Space_Mono({
 // One theme, so one chrome colour — this used to be a light/dark pair
 // fixed up at runtime by the solar provider.
 export const viewport: Viewport = {
-  themeColor: "#F2F2F3",
+  themeColor: "#0C0C0D",
   width: "device-width",
   initialScale: 1,
   maximumScale: 5,

@@ -1,111 +1,74 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { EASE } from "@/components/ui/Reveal";
 import { signalLoaderDone } from "@/lib/loader-ready";
 
-const WORDS = [
-  "Engineering",
-  "Distributed Systems",
-  "AI Agents",
-  "Low Latency",
-  "System Design",
-  "Scale",
-  "LLM Infrastructure",
-  "Architecture",
-  "Ownership",
-  "Shipped.",
-];
+/* A line draws out from the centre while the page loads, reaches both
+   edges, and the cover parts along it. */
 
-// Same blue family as .flow-panel (globals.css).
-const BAR_GRADIENT = "linear-gradient(90deg, #0e0846 0%, #0e1a9e 35%, #4658dc 70%, #145adc 100%)";
-
-const COUNT_MS = 1300;
+const DRAW_MS = 850;
+const REST = 0.22; // share of the width it holds at until the page has loaded
+const OPEN_MS = 700;
 const FALLBACK_MS = 4500;
-const FLIP_MS = 140;
+
+const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
 
 export default function PageLoader() {
-  const reduce = useReducedMotion();
-  const [visible, setVisible] = useState(true);
-  const [progress, setProgress] = useState(0);
-  const [index, setIndex] = useState(0);
-  const counted = useRef(false);
-  const loaded = useRef(false);
+  const [phase, setPhase] = useState<"draw" | "open" | "gone">("draw");
+  const line = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
     let raf = 0;
-    let hideTimer: ReturnType<typeof setTimeout> | undefined;
-    const duration = reduce ? 300 : COUNT_MS;
+    let loaded = document.readyState === "complete";
+    let fullAt = 0;
+    const onLoad = () => (loaded = true);
+    window.addEventListener("load", onLoad, { once: true });
+
+    const quick = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const draw = quick ? 200 : DRAW_MS;
     const start = performance.now();
-
-    const tryHide = () => {
-      if (counted.current && loaded.current) hideTimer = setTimeout(() => setVisible(false), 200);
-    };
-
     const tick = (now: number) => {
-      const p = Math.min(1, (now - start) / duration);
-      setProgress(1 - Math.pow(1 - p, 3));
-      if (p < 1) raf = requestAnimationFrame(tick);
-      else {
-        counted.current = true;
-        tryHide();
+      const t = Math.min(1, (now - start) / (draw * 0.6));
+      let k = REST * easeOut(t);
+      if (t === 1 && loaded) {
+        fullAt ||= now;
+        const u = Math.min(1, (now - fullAt) / (draw * 0.4));
+        k += (1 - REST) * u * u * (3 - 2 * u);
+        if (u === 1) return setPhase("open");
       }
+      if (line.current) line.current.style.transform = `scaleX(${k})`;
+      raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
-
-    const onLoad = () => {
-      loaded.current = true;
-      tryHide();
-    };
-    if (document.readyState === "complete") onLoad();
-    else window.addEventListener("load", onLoad, { once: true });
-
-    const flip = reduce ? undefined : setInterval(() => setIndex((i) => i + 1), FLIP_MS);
-    const fallback = setTimeout(() => setVisible(false), FALLBACK_MS);
+    // Frames stop in a background tab and `load` can hang: never trap the page.
+    const fallback = setTimeout(() => setPhase((p) => (p === "draw" ? "open" : p)), FALLBACK_MS);
 
     return () => {
       cancelAnimationFrame(raf);
       clearTimeout(fallback);
-      if (flip) clearInterval(flip);
-      if (hideTimer) clearTimeout(hideTimer);
       window.removeEventListener("load", onLoad);
     };
-  }, [reduce]);
+  }, []);
 
   useEffect(() => {
-    if (!visible) signalLoaderDone();
-  }, [visible]);
+    if (phase !== "open") return;
+    signalLoaderDone();
+    const t = setTimeout(() => setPhase("gone"), OPEN_MS + 50);
+    return () => clearTimeout(t);
+  }, [phase]);
 
-  const dark = index % 2 === 0;
-
+  if (phase === "gone") return null;
+  const open = phase === "open";
+  const half = "absolute inset-x-0 h-[calc(50%+1px)] bg-paper transition-transform ease-[cubic-bezier(0.76,0,0.24,1)] motion-reduce:transition-none";
   return (
-    <AnimatePresence>
-      {visible && (
-        <motion.div
-          key="loader"
-          aria-hidden
-          className="fixed inset-0 z-[9999] flex items-center justify-center px-4"
-          style={{ background: dark ? "#000" : "#fff", color: dark ? "#fff" : "#000" }}
-          initial={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: reduce ? 0.15 : 0.45, ease: EASE }}
-        >
-          <span
-            className="text-center font-normal leading-none tracking-tight"
-            style={{ fontSize: "clamp(2rem, 6vw, 4.5rem)" }}
-          >
-            {WORDS[index % WORDS.length]}
-          </span>
-
-          <div className="absolute inset-x-0 bottom-0 h-[3px]">
-            <span
-              className="block h-full w-full origin-left"
-              style={{ background: BAR_GRADIENT, transform: `scaleX(${progress})` }}
-            />
-          </div>
-        </motion.div>
-      )}
-    </AnimatePresence>
+    <div aria-hidden className={`fixed inset-0 z-[9999] overflow-hidden ${open ? "pointer-events-none" : ""}`}>
+      <div className={`${half} top-0 ${open ? "-translate-y-full" : ""}`} style={{ transitionDuration: `${OPEN_MS}ms` }} />
+      <div className={`${half} bottom-0 ${open ? "translate-y-full" : ""}`} style={{ transitionDuration: `${OPEN_MS}ms` }} />
+      <span
+        ref={line}
+        className="absolute inset-x-0 top-1/2 -mt-px h-[2px] bg-mark transition-opacity duration-300"
+        style={{ transform: open ? "none" : "scaleX(0)", opacity: open ? 0 : 1 }}
+      />
+    </div>
   );
 }

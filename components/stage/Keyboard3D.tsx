@@ -1,0 +1,584 @@
+"use client";
+
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import * as THREE from "three";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import Rider, { type RiderHandle } from "./Rider";
+import Thrusters, { type ThrusterHandle } from "./Thrusters";
+import { BOARD_D, BOARD_W, KEYS, NAV_X, PAD_X, emitModelKey, held, hold, presses, releaseAll, tap, type KeyDef } from "./keys";
+import { POSE_KEYS, buildTimeline, newPose, sample, unitOf, type Frame } from "./timeline";
+
+/* ══════════════════════════════════════════════════════════════════
+   THE KEYBOARD — one fixed canvas over the page. It rides through every
+   section on the timeline in timeline.ts, its keys follow whatever is
+   typed, and it can be grabbed and flicked with a mouse. The pixel robot
+   in Rider.tsx skates it.
+══════════════════════════════════════════════════════════════════ */
+
+const CAP = {
+  alpha: { bg: "#e9e9ec", fg: "#0b0b0c" },
+  mod: { bg: "#2c2c31", fg: "#d3d3da" },
+  accent: { bg: "#1a32ff", fg: "#ffffff" },
+} as const;
+
+const OUTER_W = BOARD_W + 0.9;
+const OUTER_D = BOARD_D + 0.9;
+const CELL = 204;
+const GRID = 10;
+
+/** Solid parts of the deck, in key units from its back left: x0, x1, z0, z1. */
+const FILL = [
+  [15.07, NAV_X - 0.07, 0, 5],
+  [NAV_X + 3.07, PAD_X - 0.07, 0, 5],
+  [NAV_X - 0.07, NAV_X + 3.07, 2.05, 2.95],
+  [NAV_X - 0.07, NAV_X + 0.95, 2.95, 3.95],
+  [NAV_X + 2.05, NAV_X + 3.07, 2.95, 3.95],
+];
+
+const RAD = Math.PI / 180;
+const FOV = 25;
+const CAM_Z = 40;
+const TRICK_FOR = 0.95;
+const VIEW_H = 2 * CAM_Z * Math.tan((FOV / 2) * RAD);
+
+/* Every legend on one texture: a cell per key, filled with the cap colour.
+   `willReadFrequently` keeps the canvas on the CPU: uploading a
+   GPU-rasterised one intermittently gave black keycaps. */
+function drawAtlas(canvas: HTMLCanvasElement) {
+  const g = canvas.getContext("2d", { willReadFrequently: true })!;
+  const family = getComputedStyle(document.body).getPropertyValue("--font-display") || "sans-serif";
+  KEYS.forEach((k, i) => {
+    const c = CAP[k.kind];
+    g.save();
+    g.translate((i % GRID) * CELL, Math.floor(i / GRID) * CELL);
+    g.fillStyle = c.bg;
+    g.fillRect(0, 0, CELL, CELL);
+    // Cells are square, keys are not: undo the stretch.
+    g.scale(CELL / 256 / k.w, CELL / 256 / k.d);
+    g.fillStyle = c.fg;
+    const word = k.label.length > 1;
+    g.font = `500 ${word ? 66 : 128}px ${family}`;
+    g.textBaseline = "middle";
+    if (word) g.fillText(k.label, 34, 256 * k.d - 77);
+    else {
+      g.textAlign = "center";
+      g.fillText(k.label, 128 * k.w, 128 * k.d + 8);
+    }
+    g.restore();
+  });
+}
+
+const smooth = (a: number, b: number, v: number) => {
+  const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+
+/* A sculpted cap: rounded box, tapered towards a slightly dished top,
+   with the legend projected straight down onto it. */
+function capGeometry(k: KeyDef, i: number) {
+  const w = k.w - 0.07;
+  const d = k.d - 0.07;
+  const h = 0.62;
+  const geo = new RoundedBoxGeometry(w, h, d, 4, 0.1);
+  const pos = geo.attributes.position as THREE.BufferAttribute;
+  const uv = geo.attributes.uv as THREE.BufferAttribute;
+  const inset = 0.13;
+  const topW = w / 2 - inset;
+  const topD = d / 2 - inset;
+  const cx = i % GRID;
+  const cy = Math.floor(i / GRID);
+  for (let n = 0; n < pos.count; n++) {
+    const t = smooth(-h / 2, h / 2, pos.getY(n));
+    let x = pos.getX(n);
+    let z = pos.getZ(n);
+    x -= Math.sign(x) * inset * t * Math.min(1, Math.abs(x) / (w / 2));
+    z -= Math.sign(z) * inset * t * Math.min(1, Math.abs(z) / (d / 2)) + 0.03 * t;
+    pos.setX(n, x);
+    pos.setZ(n, z);
+    if (pos.getY(n) > h / 2 - 0.02) {
+      const across = Math.min(1, Math.abs(x) / topW);
+      pos.setY(n, pos.getY(n) - 0.035 * (1 - across * across) * (k.id === "SPACE" ? -0.6 : 1));
+    }
+    const u = Math.min(0.985, Math.max(0.015, x / (2 * topW) + 0.5));
+    const v = Math.min(0.985, Math.max(0.015, (z + 0.03) / (2 * topD) + 0.5));
+    uv.setXY(n, (cx + u) / GRID, 1 - (cy + v) / GRID);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function roundedRect(shape: THREE.Shape | THREE.Path, w: number, d: number, r: number) {
+  const x = w / 2;
+  const y = d / 2;
+  shape.moveTo(-x + r, -y);
+  shape.lineTo(x - r, -y).quadraticCurveTo(x, -y, x, -y + r);
+  shape.lineTo(x, y - r).quadraticCurveTo(x, y, x - r, y);
+  shape.lineTo(-x + r, y).quadraticCurveTo(-x, y, -x, y - r);
+  shape.lineTo(-x, -y + r).quadraticCurveTo(-x, -y, -x + r, -y);
+}
+
+function caseGeometry() {
+  const s = new THREE.Shape();
+  roundedRect(s, OUTER_W, OUTER_D, 0.18);
+  const hole = new THREE.Path();
+  roundedRect(hole, BOARD_W + 0.14, BOARD_D + 0.14, 0.06);
+  s.holes.push(hole);
+  const geo = new THREE.ExtrudeGeometry(s, {
+    depth: 0.78,
+    bevelEnabled: true,
+    bevelSize: 0.07,
+    bevelThickness: 0.07,
+    bevelSegments: 4,
+    curveSegments: 10,
+  });
+  geo.rotateX(Math.PI / 2);
+  geo.translate(0, 0.42, 0);
+  return geo;
+}
+
+function baseGeometry() {
+  const s = new THREE.Shape();
+  roundedRect(s, OUTER_W, OUTER_D, 0.18);
+  const geo = new THREE.ExtrudeGeometry(s, { depth: 0.16, bevelEnabled: true, bevelSize: 0.06, bevelThickness: 0.06, bevelSegments: 3 });
+  geo.rotateX(Math.PI / 2);
+  geo.translate(0, -0.3, 0);
+  return geo;
+}
+
+function shadowTexture() {
+  const c = document.createElement("canvas");
+  c.width = 256;
+  c.height = 128;
+  const g = c.getContext("2d")!;
+  g.filter = "blur(16px)";
+  g.fillStyle = "#000";
+  g.beginPath();
+  g.roundRect(44, 40, 168, 48, 12);
+  g.fill();
+  return new THREE.CanvasTexture(c);
+}
+
+/* Soft boxes for the reflections, baked once before the first frame. */
+function Studio() {
+  const { gl, scene } = useThree();
+  useLayoutEffect(() => {
+    const room = new THREE.Scene();
+    const quad = new THREE.PlaneGeometry(1, 1);
+    const mats: THREE.Material[] = [];
+    const box = (color: string, power: number, at: [number, number, number], w: number, h: number) => {
+      const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(power), side: THREE.DoubleSide });
+      mats.push(m);
+      const mesh = new THREE.Mesh(quad, m);
+      mesh.position.set(...at);
+      mesh.scale.set(w, h, 1);
+      mesh.lookAt(0, 0, 0);
+      room.add(mesh);
+    };
+    box("#ffffff", 1.7, [0, 8, 3], 14, 6);
+    box("#c9d0ff", 1.3, [-9, 2, 4], 8, 5);
+    box("#ffffff", 0.7, [9, 1, 6], 8, 5);
+    box("#ffffff", 0.28, [0, 0, 12], 18, 10);
+    const pmrem = new THREE.PMREMGenerator(gl);
+    const target = pmrem.fromScene(room, 0.03);
+    scene.environment = target.texture;
+    return () => {
+      scene.environment = null;
+      target.dispose();
+      pmrem.dispose();
+      quad.dispose();
+      mats.forEach((m) => m.dispose());
+    };
+  }, [gl, scene]);
+  return null;
+}
+
+function Board() {
+  const spin = useRef<THREE.Group>(null);
+  const root = useRef<THREE.Group>(null);
+  const rider = useRef<RiderHandle>(null);
+  const nitro = useRef<ThrusterHandle>(null);
+  const caps = useRef<(THREE.Mesh | null)[]>([]);
+  const floor = useRef<THREE.Mesh>(null);
+  const wall = useRef<THREE.Mesh>(null);
+  const led = useRef<THREE.MeshStandardMaterial>(null);
+  const { camera, gl, size } = useThree();
+
+  const { atlas, canvas } = useMemo(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = CELL * GRID;
+    drawAtlas(canvas);
+    const atlas = new THREE.CanvasTexture(canvas);
+    atlas.colorSpace = THREE.SRGBColorSpace;
+    atlas.anisotropy = 8;
+    return { atlas, canvas };
+  }, []);
+
+  // Legends are drawn again once the real typeface is in.
+  useEffect(() => {
+    let live = true;
+    document.fonts.ready.then(() => {
+      if (!live) return;
+      drawAtlas(canvas);
+      atlas.needsUpdate = true;
+    });
+    return () => {
+      live = false;
+    };
+  }, [atlas, canvas]);
+
+  const geo = useMemo(
+    () => ({ caps: KEYS.map(capGeometry), frame: caseGeometry(), base: baseGeometry(), shadow: shadowTexture() }),
+    [],
+  );
+  const capMat = useMemo(() => new THREE.MeshStandardMaterial({ map: atlas, roughness: 0.7, metalness: 0 }), [atlas]);
+  const caseMat = useMemo(() => new THREE.MeshStandardMaterial({ color: "#26262a", roughness: 0.42, metalness: 0.55 }), []);
+
+  const live = useRef({
+    frames: [] as Frame[],
+    want: newPose(),
+    at: newPose(),
+    first: true,
+    lastScroll: 0,
+    vel: 0,
+    press: new Float32Array(KEYS.length),
+    // Mouse play: an extra rotation with inertia that springs home.
+    drag: null as null | { x: number; y: number; moved: number; key: string | null; rider: boolean },
+    splash: -10,
+    slow: 0,
+    // Unprompted kickflips while the hero is on screen.
+    trick: { at: -10, dir: 1, next: 7, presses: 0 },
+    reduced: false,
+    rx: 0,
+    ry: 0,
+    vx: 0,
+    vy: 0,
+  });
+
+  /* ── Timeline: rebuilt whenever the page's height or the window changes ── */
+  useEffect(() => {
+    let raf = 0;
+    const build = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        live.current.reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        live.current.frames = buildTimeline(document.documentElement.clientWidth, window.innerHeight);
+      });
+    };
+    build();
+    const ro = new ResizeObserver(build);
+    ro.observe(document.body);
+    window.addEventListener("resize", build);
+    window.addEventListener("load", build);
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+      window.removeEventListener("resize", build);
+      window.removeEventListener("load", build);
+    };
+  }, []);
+
+  /* ── Hands: real typing, clicking caps, grabbing and flicking ──
+     The canvas ignores the pointer so the page stays clickable; hits are
+     tested from window events instead. */
+  useEffect(() => {
+    const ray = new THREE.Raycaster();
+    const at = new THREE.Vector2();
+    const pick = (e: PointerEvent) => {
+      if (!root.current?.visible) return null;
+      const r = gl.domElement.getBoundingClientRect();
+      at.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+      ray.setFromCamera(at, camera);
+      const hit = ray.intersectObject(root.current, true).find((h) => !h.object.userData.shadow);
+      const data = hit?.object.userData;
+      return data ? { key: (data.key as string | undefined) ?? null, rider: !!data.rider } : null;
+    };
+    const interactive = (t: EventTarget | null) =>
+      t instanceof Element && !!t.closest("a,button,input,textarea,select,label,[role=button]");
+
+    const down = (e: PointerEvent) => {
+      if (e.button !== 0 || interactive(e.target)) return;
+      const hit = pick(e);
+      if (!hit) return;
+      live.current.drag = { x: e.clientX, y: e.clientY, moved: 0, ...hit };
+      if (e.pointerType === "mouse") {
+        e.preventDefault();
+        document.body.style.userSelect = "none";
+        if (hit.key) hold(hit.key, true);
+      }
+    };
+    const move = (e: PointerEvent) => {
+      const s = live.current;
+      if (!s.drag || e.pointerType !== "mouse") return;
+      const dx = e.clientX - s.drag.x;
+      const dy = e.clientY - s.drag.y;
+      s.drag.x = e.clientX;
+      s.drag.y = e.clientY;
+      s.drag.moved += Math.abs(dx) + Math.abs(dy);
+      if (s.drag.moved < 6) return;
+      if (s.drag.key) hold(s.drag.key, false);
+      s.ry += dx * 0.009;
+      s.rx += dy * 0.009;
+      s.vy = dx * 0.55;
+      s.vx = dy * 0.55;
+    };
+    const up = () => {
+      const d = live.current.drag;
+      live.current.drag = null;
+      document.body.style.userSelect = "";
+      if (!d) return;
+      if (d.rider && d.moved < 6) rider.current?.poke();
+      if (d.key) {
+        hold(d.key, false);
+        if (d.moved < 6) {
+          tap(d.key);
+          emitModelKey(d.key);
+        }
+      }
+    };
+    const cancel = () => {
+      const d = live.current.drag;
+      if (d?.key) hold(d.key, false);
+      live.current.drag = null;
+      document.body.style.userSelect = "";
+    };
+
+    const key = (on: boolean) => (e: KeyboardEvent) => hold(e.key, on);
+    const kd = key(true);
+    const ku = key(false);
+
+    window.addEventListener("pointerdown", down);
+    window.addEventListener("pointermove", move, { passive: true });
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", cancel);
+    window.addEventListener("keydown", kd);
+    window.addEventListener("keyup", ku);
+    window.addEventListener("blur", releaseAll);
+    return () => {
+      window.removeEventListener("pointerdown", down);
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", cancel);
+      window.removeEventListener("keydown", kd);
+      window.removeEventListener("keyup", ku);
+      window.removeEventListener("blur", releaseAll);
+      releaseAll();
+    };
+  }, [camera, gl]);
+
+  useFrame(({ clock, gl: r, setDpr }, delta) => {
+    const g = root.current;
+    const sp = spin.current;
+    const s = live.current;
+    if (!g || !sp || !s.frames.length) return;
+    const dt = Math.min(delta, 0.05);
+    const time = clock.elapsedTime;
+
+    // Struggling for a couple of seconds: trade sharpness for speed.
+    s.slow = delta < 0.25 ? Math.max(0, s.slow + (delta > 1 / 38 ? delta : -delta * 2)) : 0;
+    if (s.slow > 2 && r.getPixelRatio() > 1) {
+      s.slow = 0;
+      setDpr(Math.max(1, r.getPixelRatio() - 0.4));
+    }
+    const scroll = window.scrollY;
+
+    const v = (scroll - s.lastScroll) / size.height / Math.max(dt, 0.001);
+    s.lastScroll = scroll;
+    s.vel += ((s.first ? 0 : v) - s.vel) * (1 - Math.exp(-dt * 7));
+
+    sample(s.frames, scroll, s.want);
+    // A jump across the page (nav, back to top) shouldn't replay every flip.
+    const off = s.want.rx - s.at.rx;
+    if (Math.abs(off) > 540) s.at.rx += Math.round(off / 360) * 360;
+    const k = s.first ? 1 : 1 - Math.exp(-dt * 11);
+    for (const p of POSE_KEYS) s.at[p] += (s.want[p] - s.at[p]) * k;
+    s.first = false;
+    const p = s.at;
+
+    /* Mouse spin: coast, then settle on the nearest whole turn. */
+    if (!s.drag) {
+      const turn = Math.PI * 2;
+      const pull = (a: number, vel: number) => {
+        const home = Math.round((a + vel * 0.35) / turn) * turn;
+        return vel + ((home - a) * 26 - vel * 5.2) * dt;
+      };
+      s.vx = pull(s.rx, s.vx);
+      s.vy = pull(s.ry, s.vy);
+      s.rx += s.vx * dt;
+      s.ry += s.vy * dt;
+    }
+
+    /* A kickflip every few seconds in the hero, never over someone typing,
+       dragging or scrolling away. */
+    const tr = s.trick;
+    if (presses.count !== tr.presses) {
+      tr.presses = presses.count;
+      tr.next = Math.max(tr.next, time + 3.6);
+    }
+    if (s.drag || scroll > size.height * 0.2) tr.next = Math.max(tr.next, time + 2);
+    else if (!s.reduced && time > tr.next) {
+      tr.at = time + 0.13; // knees first
+      tr.dir = Math.random() < 0.7 ? 1 : -1;
+      tr.next = time + 4.5 + Math.random() * 5;
+      rider.current?.brace();
+    }
+    const u = Math.min(1, Math.max(0, (time - tr.at) / TRICK_FOR));
+    const flip = u < 1 ? tr.dir * Math.PI * 2 * u * u * (3 - 2 * u) : 0;
+    const pop = u < 1 ? Math.sin(Math.PI * u) : 0;
+
+    const world = VIEW_H / size.height;
+    const vel = Math.max(-1.6, Math.min(1.6, s.vel));
+    const scale = (p.s * unitOf(size.width, size.height) * world) / OUTER_W;
+    const float = Math.sin(time * 1.1) * 0.05;
+    g.position.set(p.x * size.width * world, p.y * VIEW_H + float + pop * VIEW_H * 0.05, 0);
+    g.scale.setScalar(scale);
+    g.visible = Math.abs(p.y) < 0.8 && Math.abs(p.x) < 0.85;
+
+    sp.rotation.set(
+      p.rx * RAD + s.rx + flip + Math.sin(time * 0.9) * 0.012,
+      p.ry * RAD + s.ry,
+      p.rz * RAD - vel * 0.1 * p.cruise + pop * Math.cos(Math.PI * u) * 0.16,
+      "ZYX",
+    );
+
+    if (g.visible) {
+      const landed = rider.current?.update({
+        pose: p, spinX: s.rx + flip, spinY: s.ry, vel, time, dt, scroll,
+        vw: size.width, vh: size.height, reduced: s.reduced,
+      });
+      if (landed) s.splash = time;
+      const inAir = Math.abs(Math.sin(((p.rx - p.base) * RAD + s.rx + flip) / 2));
+      nitro.current?.update(
+        Math.min(1.15, 0.36 + Math.min(0.75, Math.abs(vel) * 0.7) + inAir * 0.8),
+        s.reduced ? 0 : time,
+        s.reduced ? 0 : dt,
+      );
+    }
+
+    /* Keys: fast down, softer up, with a wave running through while it rides. */
+    const ripple = Math.min(1, Math.abs(vel) * 0.9) * p.cruise;
+    const since = time - s.splash;
+    for (let i = 0; i < KEYS.length; i++) {
+      const m = caps.current[i];
+      if (!m) continue;
+      const wave = ripple > 0.02 ? Math.max(0, Math.sin(KEYS[i].x * 0.62 + KEYS[i].z * 0.35 - scroll * 0.012)) ** 6 * ripple : 0;
+      // A ring running out from where the rider lands.
+      const ring = since < 0.6 ? Math.max(0, 1 - Math.abs(Math.hypot(KEYS[i].x, KEYS[i].z * 1.4) - since * 16) / 1.6) : 0;
+      const to = Math.max(held[i], wave, ring);
+      s.press[i] += (to - s.press[i]) * (1 - Math.exp(-dt * (to > s.press[i] ? 42 : 17)));
+      m.position.y = 0.62 - s.press[i] * 0.27;
+    }
+    if (led.current) led.current.emissiveIntensity = 1.6 + Math.sin(time * 2.4) * 0.7;
+
+    if (floor.current) {
+      const m = floor.current.material as THREE.MeshBasicMaterial;
+      m.opacity = p.floor * 0.75;
+      floor.current.position.set(0, -3.1, -1.5);
+      floor.current.rotation.z = p.rz * RAD * 0.6;
+      floor.current.scale.set(1, 0.42, 1);
+    }
+    if (wall.current) {
+      const m = wall.current.material as THREE.MeshBasicMaterial;
+      m.opacity = p.wall * 0.42;
+      wall.current.rotation.z = p.rz * RAD;
+      wall.current.position.set(0.35, -0.75, -2.5);
+    }
+  });
+
+  return (
+    <group ref={root}>
+      <mesh ref={floor} renderOrder={-2} userData={{ shadow: true }}>
+        <planeGeometry args={[37, 12.5]} />
+        <meshBasicMaterial map={geo.shadow} transparent depthWrite={false} toneMapped={false} />
+      </mesh>
+      <mesh ref={wall} renderOrder={-1} userData={{ shadow: true }}>
+        <planeGeometry args={[36.5, 16]} />
+        <meshBasicMaterial map={geo.shadow} transparent depthWrite={false} toneMapped={false} />
+      </mesh>
+
+      <Rider ref={rider} />
+
+      <group ref={spin}>
+        <mesh geometry={geo.frame} material={caseMat} castShadow receiveShadow />
+        <mesh geometry={geo.base} material={caseMat} />
+        <Thrusters ref={nitro} />
+        {/* Plate under the caps */}
+        <mesh position={[0, -0.12, 0]} receiveShadow>
+          <boxGeometry args={[BOARD_W + 0.14, 0.1, BOARD_D + 0.14]} />
+          <meshStandardMaterial color="#0f0f11" roughness={0.8} />
+        </mesh>
+        {/* Case between the key blocks and around the arrows */}
+        {FILL.map(([x0, x1, z0, z1]) => (
+          <mesh key={`${x0}${z0}`} material={caseMat} position={[(x0 + x1 - BOARD_W) / 2, 0.14, (z0 + z1 - BOARD_D) / 2]} receiveShadow>
+            <boxGeometry args={[x1 - x0, 0.62, z1 - z0]} />
+          </mesh>
+        ))}
+        {KEYS.map((k, i) => (
+          <mesh
+            key={k.id}
+            ref={(m) => {
+              caps.current[i] = m;
+            }}
+            geometry={geo.caps[i]}
+            material={capMat}
+            position={[k.x, 0.62, k.z]}
+            userData={{ key: k.id }}
+            castShadow
+            receiveShadow
+          />
+        ))}
+        {/* Status light, top right of the bezel */}
+        <mesh position={[OUTER_W / 2 - 0.7, 0.5, -OUTER_D / 2 + 0.2]}>
+          <boxGeometry args={[0.32, 0.03, 0.08]} />
+          <meshStandardMaterial ref={led} color="#687cff" emissive="#687cff" emissiveIntensity={2} />
+        </mesh>
+        {/* Underside: rubber feet and a blue label, seen mid-flip */}
+        {[-1, 1].map((sx) =>
+          [-1, 1].map((sz) => (
+            <mesh key={`${sx}${sz}`} position={[sx * (OUTER_W / 2 - 1.4), -0.56, sz * (OUTER_D / 2 - 0.7)]}>
+              <boxGeometry args={[1.5, 0.12, 0.34]} />
+              <meshStandardMaterial color="#0c0c0d" roughness={0.95} />
+            </mesh>
+          )),
+        )}
+        <mesh position={[0, -0.535, 0]}>
+          <boxGeometry args={[4.2, 0.02, 1.5]} />
+          <meshStandardMaterial color="#1a32ff" roughness={0.6} />
+        </mesh>
+      </group>
+    </group>
+  );
+}
+
+export default function Keyboard3D({ onReady }: { onReady?: () => void }) {
+  return (
+    <div aria-hidden className="pointer-events-none fixed inset-0 z-[45]">
+      <Canvas
+        shadows
+        dpr={[1, 1.75]}
+        camera={{ position: [0, 0, CAM_Z], fov: FOV, near: 5, far: 90 }}
+        gl={{ antialias: true, alpha: true, powerPreference: "high-performance" }}
+        style={{ pointerEvents: "none" }}
+        onCreated={onReady}
+      >
+        <ambientLight intensity={0.25} />
+        <directionalLight
+          position={[-9, 16, 18]}
+          intensity={2.1}
+          color="#ffffff"
+          castShadow
+          shadow-mapSize={[1536, 1024]}
+          shadow-camera-left={-12}
+          shadow-camera-right={12}
+          shadow-camera-top={9}
+          shadow-camera-bottom={-9}
+          shadow-camera-far={60}
+          shadow-bias={-0.0008}
+          shadow-normalBias={0.03}
+        />
+        <Studio />
+        <Board />
+      </Canvas>
+    </div>
+  );
+}

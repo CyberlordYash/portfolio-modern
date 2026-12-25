@@ -8,15 +8,37 @@ export const FIELD =
   "w-full border-0 border-b border-rule bg-transparent px-0 py-3 text-ink outline-none transition-colors placeholder:text-ink3 focus:border-ink";
 
 export const SOLID =
-  "inline-flex items-center justify-center gap-2 bg-ink px-6 py-3 font-mono text-[0.6875rem] uppercase tracking-[0.18em] text-paper transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40";
+  "inline-flex items-center justify-center gap-2 bg-mark px-6 py-3 font-mono text-[0.75rem] uppercase tracking-[0.02em] text-paper transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40";
 
+const PAGES = [
+  { label: "Work", href: "/#work" },
+  { label: "Projects", href: "/#projects" },
+  { label: "About", href: "/#about" },
+  { label: "Writing", href: "/blogs" },
+  { label: "Typing", href: "/typing" },
+];
+
+/* The homepage masthead's four columns, in flow. `children` takes the
+   right-hand slot. */
 export function TopBar({ children }: { children?: React.ReactNode }) {
   return (
-    <div className="flex items-baseline justify-between gap-4 border-b border-rule pb-5">
-      <Link href="/" className="elink micro text-ink">
-        ← Portfolio
+    <div className="micro grid grid-cols-2 gap-x-6 gap-y-3 border-b border-rule pb-5 md:grid-cols-4">
+      <Link href="/" className="block">
+        <span className="block font-medium text-ink">Yash Sachan</span>
+        <span className="block">← Portfolio</span>
       </Link>
-      {children}
+      <nav className="order-last col-span-2 md:order-none">
+        <ul className="flex flex-wrap gap-x-3">
+          {PAGES.map((p) => (
+            <li key={p.href}>
+              <Link href={p.href} className="font-medium text-ink hover:text-mark">
+                {p.label}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
+      <div className="justify-self-end text-right">{children}</div>
     </div>
   );
 }

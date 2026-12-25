@@ -3,34 +3,34 @@ import { cookies } from "next/headers";
 
 const COOKIE_NAME = "admin-session";
 
+/* There is deliberately no built-in password: this repo is public, so
+   without WORKLOG_PASSWORD nobody can log in. */
 function getPassword() {
-  return process.env.WORKLOG_PASSWORD ?? "080808";
-}
-
-function getSessionSecret() {
-  return process.env.WORKLOG_SESSION_SECRET ?? "portfolio-worklog-session";
+  const password = process.env.WORKLOG_PASSWORD?.trim();
+  if (!password) {
+    console.error("WORKLOG_PASSWORD is not set, so admin login is disabled.");
+    return null;
+  }
+  return password;
 }
 
 function safeEqual(left: string, right: string) {
-  const leftBuffer = Buffer.from(left);
-  const rightBuffer = Buffer.from(right);
-
-  if (leftBuffer.length !== rightBuffer.length) {
-    return false;
-  }
-
-  return crypto.timingSafeEqual(leftBuffer, rightBuffer);
+  const digest = (value: string) => crypto.createHash("sha256").update(value).digest();
+  return crypto.timingSafeEqual(digest(left), digest(right));
 }
 
 function buildSessionToken() {
+  const password = getPassword();
+  if (!password) return null;
   return crypto
-    .createHash("sha256")
-    .update(`${getPassword()}::${getSessionSecret()}`)
+    .createHmac("sha256", process.env.WORKLOG_SESSION_SECRET?.trim() || password)
+    .update(`admin-session::${password}`)
     .digest("hex");
 }
 
 export function isValidAdminPassword(password: string) {
-  return safeEqual(password, getPassword());
+  const expected = getPassword();
+  return expected !== null && safeEqual(password, expected);
 }
 
 export async function isAdminAuthorized() {
@@ -41,13 +41,16 @@ export async function isAdminAuthorized() {
     return false;
   }
 
-  return safeEqual(token, buildSessionToken());
+  const expected = buildSessionToken();
+  return expected !== null && safeEqual(token, expected);
 }
 
 export async function createAdminSession() {
+  const token = buildSessionToken();
+  if (!token) return;
   const cookieStore = await cookies();
 
-  cookieStore.set(COOKIE_NAME, buildSessionToken(), {
+  cookieStore.set(COOKIE_NAME, token, {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",

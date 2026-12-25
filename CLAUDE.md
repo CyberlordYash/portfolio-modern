@@ -23,7 +23,18 @@ This is a **Next.js 14 (App Router)** personal portfolio for Yash Sachan, deploy
 
 ### Page Structure
 
-`app/page.tsx` is a single-page app with a collapsible sidebar (`Sidebar` from `components/ui/sidebar.tsx`) and a scrollable main content area. All portfolio sections (Hero, Skills, Experience, Grid, Projects, Certificates, Approach, Footer) are rendered inline with anchor IDs for navigation.
+`app/page.tsx` composes one long scroll scene from `components/stage/` (styles in `app/stage.css`):
+
+- `HeroType` — wordmark that is a live prompt (type a command, press Enter)
+- `Ride` — pinned section where vertical scroll drives a horizontal track (work experience, projects)
+- `Sections` — Duties, AI, Tracks, Stack (paper wedge), About, Index (credentials + method)
+- `Contact` — zoom-out board and footer
+- `Keyboard3D` — one fixed WebGL canvas: a full-size keyboard ridden like a skateboard. `timeline.ts` turns `[data-scene]` elements into scroll keyframes (`SIZE` scales everything); `keys.ts` is the layout, key-press bus and rider cues (`signal`)
+- `Rider` — the pixel robot on the board (reuses `components/three/AgentModel`); jumps when the board flips, stands on the end when it hangs upright
+- `Thrusters` — nitro jets on the board's left edge
+- `Chrome` — masthead and bottom captions
+
+Older homepage sections (`components/Hero.tsx`, `Experience.tsx`, `Footer.tsx`, `components/three/*` except `AgentModel`, `pixelAgent`, `voxel`, …) are no longer imported.
 
 Sub-pages:
 
@@ -34,7 +45,7 @@ Sub-pages:
 
 ### Auth System
 
-`lib/admin-auth.ts` is the single auth implementation used by both the blog admin and worklog systems. It uses a cookie (`admin-session`) with an HMAC-style SHA256 token derived from `WORKLOG_PASSWORD` and `WORKLOG_SESSION_SECRET` env vars. The `lib/worklog-auth.ts` file just re-exports from `admin-auth`.
+`lib/admin-auth.ts` is the single auth implementation used by both the blog admin and worklog systems. It uses a cookie (`admin-session`) with an HMAC-SHA256 token derived from `WORKLOG_PASSWORD` and `WORKLOG_SESSION_SECRET` env vars. The `lib/worklog-auth.ts` file just re-exports from `admin-auth`.
 
 `app/api/admin/auth` handles login (`POST`), session check (`GET`), and logout (`DELETE`).
 
@@ -49,7 +60,7 @@ Detection logic lives in each `*-store.ts` file — it checks for Netlify env va
 
 ### Content Data
 
-All static portfolio content (nav items, projects, skills/testimonials, work experience, social links, grid items) lives in `data/index.tsx` as exported arrays. This is the primary file to edit for portfolio content updates.
+Homepage copy (jobs, stack, AI tracks, certificates, facts, links) lives in `data/portfolio.ts`; projects live in `data/index.tsx`.
 
 ### UI Components
 
@@ -61,8 +72,8 @@ All static portfolio content (nav items, projects, skills/testimonials, work exp
 
 | Variable                                     | Purpose                                                   |
 | -------------------------------------------- | --------------------------------------------------------- |
-| `WORKLOG_PASSWORD`                           | Admin/worklog login password (default: `080808`)          |
-| `WORKLOG_SESSION_SECRET`                     | Session token salt (default: `portfolio-worklog-session`) |
+| `WORKLOG_PASSWORD`                           | Admin/worklog login password. Required: login is disabled without it. Never commit a value |
+| `WORKLOG_SESSION_SECRET`                     | Optional key for signing the session token                |
 | `NETLIFY_BLOBS_SITE_ID` / `NETLIFY_SITE_ID`  | Blob store site ID                                        |
 | `NETLIFY_BLOBS_TOKEN` / `NETLIFY_AUTH_TOKEN` | Blob store auth token                                     |
 | `EMAIL_USER`                                 | Sender address for the contact form (`/api/send-mail`)    |
