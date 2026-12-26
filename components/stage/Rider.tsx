@@ -171,8 +171,8 @@ const Rider = forwardRef<RiderHandle>(function Rider(_, ref) {
           if (cue.name === "hello") s.hello = time;
           else {
             s.mood = cue.name;
-            s.moodUntil = time + 1.5;
-            if (cue.name === "happy") s.poke = time;
+            s.moodUntil = time + (cue.name === "love" ? 4 : 1.5);
+            if (cue.name !== "surprised") s.poke = time;
           }
           s.act = null;
         }

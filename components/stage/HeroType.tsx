@@ -20,6 +20,8 @@ const MAX = 18;
 const STEP = 85;
 const PAUSE = 900; // no key for this long means they have stopped
 const PHONE = "(max-width: 899px)";
+const SOMEONE = 92584221; // one word gets a different answer
+const print = (t: string) => Array.from(t).reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0, 0);
 const useIso = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 const COMMANDS: Record<string, string> = {
@@ -45,6 +47,7 @@ export default function HeroType() {
   const ruler = useRef<HTMLSpanElement>(null);
   const [text, setText] = useState("");
   const [note, setNote] = useState<string | null>(null);
+  const [love, setLove] = useState(false);
   const [size, setSize] = useState(0);
   const [stacked, setStacked] = useState(false); // phones: a new line at the first space
 
@@ -150,6 +153,7 @@ export default function HeroType() {
       idle = setTimeout(() => {
         mine.current = false;
         setNote(null);
+        setLove(false);
         write(NAME);
       }, ms);
     };
@@ -161,6 +165,7 @@ export default function HeroType() {
       if (key === " " && !mine.current) return false; // Space still scrolls until they've begun typing
       if (key === "Enter") {
         if (!mine.current) return false;
+        if (print(cur.current) === SOMEONE) return true;
         stop();
         run(cur.current);
         rest(PAUSE * 2); // long enough to read the reply
@@ -173,7 +178,10 @@ export default function HeroType() {
         write(key === "Backspace" ? cur.current.slice(0, -1) : key.toLowerCase());
       } else if (key === "Backspace") write(cur.current.slice(0, -1));
       else if (cur.current.length < MAX) write(cur.current + key.toLowerCase());
-      rest(PAUSE);
+      const found = print(cur.current) === SOMEONE;
+      setLove(found);
+      if (found) signal("love");
+      rest(found ? 4200 : PAUSE);
       return true;
     };
 
@@ -226,7 +234,7 @@ export default function HeroType() {
       </div>
 
       <h1 className="sr-only">Yash Sachan, software engineer</h1>
-      <div ref={line} className="hero__line" aria-hidden style={{ fontSize: size || undefined, opacity: size ? 1 : 0 }}>
+      <div ref={line} className="hero__line" data-love={love || undefined} aria-hidden style={{ fontSize: size || undefined, opacity: size ? 1 : 0 }}>
         <span ref={ruler} className="hero__ruler">
           {rows(fitted).join("\n")}
         </span>
@@ -237,7 +245,14 @@ export default function HeroType() {
                 {c}
               </span>
             ))}
-            {r === lines.length - 1 && <i className="hero__caret" />}
+            {r === lines.length - 1 &&
+              (love ? (
+                <svg className="hero__heart" viewBox="0 0 7 6" shapeRendering="crispEdges">
+                  <path d="M1 0h2v1h1V0h2v1h1v2H6v1H5v1H4v1H3V5H2V4H1V3H0V1h1z" />
+                </svg>
+              ) : (
+                <i className="hero__caret" />
+              ))}
           </span>
         ))}
       </div>

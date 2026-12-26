@@ -120,7 +120,7 @@ export function hold(key: string, down: boolean) {
 export const presses = { count: 0 };
 
 /* What the page wants the rider to express. */
-export type Cue = "hello" | "happy" | "surprised";
+export type Cue = "hello" | "happy" | "surprised" | "love";
 export const cue = { name: "hello" as Cue, count: 0 };
 export function signal(name: Cue) {
   cue.name = name;
