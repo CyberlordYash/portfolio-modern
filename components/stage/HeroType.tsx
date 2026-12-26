@@ -5,6 +5,7 @@ import { useReducedMotion } from "framer-motion";
 import { EMAIL, LINKS } from "@/data/portfolio";
 import { useLoaderDone } from "@/lib/loader-ready";
 import { scrollToTarget } from "@/lib/smooth-scroll";
+import Glints from "./Glints";
 import { onModelKey, signal, tap } from "./keys";
 
 /* ══════════════════════════════════════════════════════════════════
@@ -255,6 +256,7 @@ export default function HeroType() {
               ))}
           </span>
         ))}
+        {text === NAME && !reduced && <Glints name={NAME} />}
       </div>
 
       {/* Speaks only to answer a command. */}

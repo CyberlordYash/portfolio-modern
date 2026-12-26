@@ -25,7 +25,7 @@ This is a **Next.js 14 (App Router)** personal portfolio for Yash Sachan, deploy
 
 `app/page.tsx` composes one long scroll scene from `components/stage/` (styles in `app/stage.css`):
 
-- `HeroType` — wordmark that is a live prompt (type a command, press Enter)
+- `HeroType` — wordmark that is a live prompt (type a command, press Enter); `Glints` is the shine that crosses it left to right along the letter edges
 - `Ride` — pinned section where vertical scroll turns a curved 3D wall past the reader (work experience, projects). Letters and panel slices are placed on a cylinder one by one; opacity/overflow/mask only on those leaves, or the 3D flattens
 - `Sections` — Duties, AI, Tracks, Stack (paper wedge), About, Index (credentials + method)
 - `Contact` — zoom-out board and footer
