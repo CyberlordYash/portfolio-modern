@@ -2,9 +2,9 @@
 
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef } from "react";
 import * as THREE from "three";
-import AgentModel, { type AgentHandle, type Pose as AgentPose } from "../three/AgentModel";
 import { BLINK_EVERY, LOOK_YAW, type Expression } from "../three/pixelAgent";
 import { easeInOut } from "../three/voxel";
+import Robot, { type RobotHandle, type RobotPose } from "./Robot";
 import { BOARD_W, cue, presses } from "./keys";
 import type { Pose } from "./timeline";
 
@@ -18,8 +18,7 @@ import type { Pose } from "./timeline";
 
 const RAD = Math.PI / 180;
 const SIZE = 0.86;
-const FEET = 2.79; // model origin to soles
-const DECK = 0.9; // top of the keycaps
+const DECK = 0.93; // top of the keycaps
 const JUMP = 4.4; // clears the board standing on edge
 const PITCH = 25; // leans back from the board so the face stays in view
 const HELLO_FOR = 1.9;
@@ -56,7 +55,7 @@ const arc = (u: number, d: number) => Math.sin(Math.PI * clamp(u / d, 0, 1));
 const Rider = forwardRef<RiderHandle>(function Rider(_, ref) {
   const root = useRef<THREE.Group>(null);
   const body = useRef<THREE.Group>(null);
-  const model = useRef<AgentHandle>(null);
+  const model = useRef<RobotHandle>(null);
 
   const st = useRef({
     px: 0,
@@ -101,22 +100,15 @@ const Rider = forwardRef<RiderHandle>(function Rider(_, ref) {
     };
   }, []);
 
-  // Its shadow on the keys is what plants it there.
-  useEffect(() => {
-    body.current?.traverse((o) => {
-      if (o instanceof THREE.Mesh && !o.userData.rider) o.castShadow = true;
-    });
-  }, []);
-
   const t = useMemo(
     () => ({
       e: new THREE.Euler(0, 0, 0, "ZYX"),
       deck: new THREE.Vector3(),
       end: new THREE.Vector3(),
       agent: {
-        tone: 1, expr: "neutral", dz: 0, dy: 0, blink: false, lookYaw: 0, lift: 0,
-        wave: 0, waveLeft: 0, think: 0, tipPulse: 1, opacity: 1, now: 0, spin: 0,
-      } as AgentPose,
+        tone: 1, expr: "neutral", dz: 0, dy: 0, blink: false, lookYaw: 0, nod: 0, lift: 0,
+        wave: 0, waveLeft: 0, tipPulse: 1, crouch: 0, tuck: 0, spin: 0,
+      } as RobotPose,
     }),
     [],
   );
@@ -198,7 +190,7 @@ const Rider = forwardRef<RiderHandle>(function Rider(_, ref) {
         s.squashV += (-s.squash * 210 - s.squashV * 15) * dt;
         s.squash = clamp(s.squash + s.squashV * dt, -0.2, 0.12);
         const q = reduced ? 0 : s.squash;
-        b.scale.set(SIZE * (1 - q * 0.5), SIZE * (1 + q), SIZE * (1 - q * 0.5));
+        b.scale.setScalar(SIZE);
 
         /* ── Face ── */
         const rx = p.x + 0.5;
@@ -206,20 +198,22 @@ const Rider = forwardRef<RiderHandle>(function Rider(_, ref) {
         const f = 1 - Math.exp(-dt * 5);
         s.lookX += ((reduced ? 0 : clamp((s.px - rx) * 2.4, -1, 1)) - s.lookX) * f;
         s.lookY += ((reduced ? 0 : clamp((s.py - ry) * 2.4, -1, 1)) - s.lookY) * f;
-        a.now = time;
         a.tone = p.tone;
         a.dz = Math.round(-s.lookX * 1.2) || 0;
         a.dy = Math.round(-s.lookY * 1.2) || 0;
         a.lookYaw = s.lookX * LOOK_YAW;
+        a.nod = s.lookY * 0.14;
         a.expr = "neutral";
         a.lift = 0;
         a.spin = 0;
         a.tipPulse = 1;
-        a.think = 0;
 
         // Arms out for balance, higher in the air.
         const speed = Math.min(1, Math.abs(vel)) * p.cruise;
         const balance = Math.max(jump * 1.5, speed * 0.7);
+        const breath = reduced ? 0 : Math.sin(time * 1.7) * 0.03;
+        a.crouch = clamp(0.3 + speed * 0.45 - q * 4.5 + breath, 0, 1.15) * (1 - jump * 0.6) * (1 - p.seat * 0.6);
+        a.tuck = reduced ? 0 : jump;
         a.wave = balance + Math.sin(time * 7) * 0.18 * speed;
         a.waveLeft = balance - Math.sin(time * 7) * 0.18 * speed;
 
@@ -290,10 +284,7 @@ const Rider = forwardRef<RiderHandle>(function Rider(_, ref) {
   return (
     <group ref={root}>
       <group ref={body}>
-        {/* The model is drawn for a camera on (1,1,1): turn that to face ours. */}
-        <group position={[0, FEET, 0]} rotation={[0, -Math.PI / 4, 0]}>
-          <AgentModel ref={model} />
-        </group>
+        <Robot ref={model} />
         <mesh position={[0, 2.3, 0]} userData={{ rider: true }}>
           <boxGeometry args={[4.6, 4.6, 3.6]} />
           <meshBasicMaterial transparent opacity={0} depthWrite={false} colorWrite={false} />

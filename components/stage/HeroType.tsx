@@ -5,7 +5,7 @@ import { useReducedMotion } from "framer-motion";
 import { EMAIL, LINKS } from "@/data/portfolio";
 import { useLoaderDone } from "@/lib/loader-ready";
 import { scrollToTarget } from "@/lib/smooth-scroll";
-import Glints from "./Glints";
+import Hearts from "./Hearts";
 import { onModelKey, signal, tap } from "./keys";
 
 /* ══════════════════════════════════════════════════════════════════
@@ -256,8 +256,9 @@ export default function HeroType() {
               ))}
           </span>
         ))}
-        {text === NAME && !reduced && <Glints name={NAME} />}
       </div>
+
+      {love && <Hearts />}
 
       {/* Speaks only to answer a command. */}
       <p className="hero__note cap" aria-live="polite">

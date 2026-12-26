@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import { toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import Rider, { type RiderHandle } from "./Rider";
 import Thrusters, { type ThrusterHandle } from "./Thrusters";
 import { BOARD_D, BOARD_W, KEYS, NAV_X, PAD_X, emitModelKey, held, hold, presses, releaseAll, tap, type KeyDef } from "./keys";
@@ -17,8 +18,8 @@ import { POSE_KEYS, buildTimeline, newPose, sample, unitOf, type Frame } from ".
 ══════════════════════════════════════════════════════════════════ */
 
 const CAP = {
-  alpha: { bg: "#e9e9ec", fg: "#0b0b0c" },
-  mod: { bg: "#2c2c31", fg: "#d3d3da" },
+  alpha: { bg: "#303138", fg: "#ffffff" },
+  mod: { bg: "#141518", fg: "#c9ccd8" },
   accent: { bg: "#1a32ff", fg: "#ffffff" },
 } as const;
 
@@ -35,6 +36,12 @@ const FILL = [
   [NAV_X - 0.07, NAV_X + 0.95, 2.95, 3.95],
   [NAV_X + 2.05, NAV_X + 3.07, 2.95, 3.95],
 ];
+
+/** Screws in the underside. */
+const SCREWS = [-0.46, -0.16, 0.16, 0.46].flatMap((x) => [-1, 1].map((z) => [x * OUTER_W, z * (OUTER_D / 2 - 0.3)]));
+
+/** Each row of caps leans towards the middle one, radians. */
+const SCULPT = [0.1, 0.06, 0, -0.045, -0.06];
 
 const RAD = Math.PI / 180;
 const FOV = 25;
@@ -58,7 +65,7 @@ function drawAtlas(canvas: HTMLCanvasElement) {
     g.scale(CELL / 256 / k.w, CELL / 256 / k.d);
     g.fillStyle = c.fg;
     const word = k.label.length > 1;
-    g.font = `500 ${word ? 66 : 128}px ${family}`;
+    g.font = `500 ${word ? 62 : 108}px ${family}`;
     g.textBaseline = "middle";
     if (word) g.fillText(k.label, 34, 256 * k.d - 77);
     else {
@@ -79,11 +86,12 @@ const smooth = (a: number, b: number, v: number) => {
 function capGeometry(k: KeyDef, i: number) {
   const w = k.w - 0.07;
   const d = k.d - 0.07;
-  const h = 0.62;
-  const geo = new RoundedBoxGeometry(w, h, d, 4, 0.1);
+  const h = 0.66;
+  const geo = new RoundedBoxGeometry(w, h, d, 5, 0.075);
+  const shade = new Float32Array(geo.attributes.position.count * 3);
   const pos = geo.attributes.position as THREE.BufferAttribute;
   const uv = geo.attributes.uv as THREE.BufferAttribute;
-  const inset = 0.13;
+  const inset = 0.15;
   const topW = w / 2 - inset;
   const topD = d / 2 - inset;
   const cx = i % GRID;
@@ -98,12 +106,15 @@ function capGeometry(k: KeyDef, i: number) {
     pos.setZ(n, z);
     if (pos.getY(n) > h / 2 - 0.02) {
       const across = Math.min(1, Math.abs(x) / topW);
-      pos.setY(n, pos.getY(n) - 0.035 * (1 - across * across) * (k.id === "SPACE" ? -0.6 : 1));
+      pos.setY(n, pos.getY(n) - 0.05 * (1 - across * across) * (k.id === "SPACE" ? -0.6 : 1));
     }
+    // Light doesn't reach down between the caps.
+    shade.fill(0.12 + 0.88 * smooth(-h * 0.5, h * 0.42, pos.getY(n)), n * 3, n * 3 + 3);
     const u = Math.min(0.985, Math.max(0.015, x / (2 * topW) + 0.5));
     const v = Math.min(0.985, Math.max(0.015, (z + 0.03) / (2 * topD) + 0.5));
     uv.setXY(n, (cx + u) / GRID, 1 - (cy + v) / GRID);
   }
+  geo.setAttribute("color", new THREE.BufferAttribute(shade, 3));
   geo.computeVertexNormals();
   return geo;
 }
@@ -127,23 +138,23 @@ function caseGeometry() {
   const geo = new THREE.ExtrudeGeometry(s, {
     depth: 0.78,
     bevelEnabled: true,
-    bevelSize: 0.07,
-    bevelThickness: 0.07,
-    bevelSegments: 4,
-    curveSegments: 10,
+    bevelSize: 0.075,
+    bevelThickness: 0.075,
+    bevelSegments: 1, // one flat cut, so the edge draws a clean line of light
+    curveSegments: 12,
   });
   geo.rotateX(Math.PI / 2);
   geo.translate(0, 0.42, 0);
-  return geo;
+  return toCreasedNormals(geo, 0.5);
 }
 
 function baseGeometry() {
   const s = new THREE.Shape();
   roundedRect(s, OUTER_W, OUTER_D, 0.18);
-  const geo = new THREE.ExtrudeGeometry(s, { depth: 0.16, bevelEnabled: true, bevelSize: 0.06, bevelThickness: 0.06, bevelSegments: 3 });
+  const geo = new THREE.ExtrudeGeometry(s, { depth: 0.16, bevelEnabled: true, bevelSize: 0.06, bevelThickness: 0.06, bevelSegments: 1, curveSegments: 12 });
   geo.rotateX(Math.PI / 2);
   geo.translate(0, -0.3, 0);
-  return geo;
+  return toCreasedNormals(geo, 0.5);
 }
 
 function shadowTexture() {
@@ -175,12 +186,16 @@ function Studio() {
       mesh.lookAt(0, 0, 0);
       room.add(mesh);
     };
-    box("#ffffff", 1.7, [0, 8, 3], 14, 6);
-    box("#c9d0ff", 1.3, [-9, 2, 4], 8, 5);
-    box("#ffffff", 0.7, [9, 1, 6], 8, 5);
-    box("#ffffff", 0.28, [0, 0, 12], 18, 10);
+    // A dark room with long lamps: surfaces go from black to a clean streak.
+    box("#ffffff", 14, [0, 2.4, -10], 20, 0.9); // back edge
+    box("#ffffff", 5, [2.5, 9, -1.5], 5, 2.2); // streak across the caps
+    box("#eef0ff", 1.5, [-3.2, 8, 7], 4, 1); // glass and shell
+    box("#8d9dff", 9, [-9, 5, -4.5], 1.6, 7); // left end
+    box("#ffffff", 6, [10, 4, -2], 1.2, 8); // right end
+    box("#e6e9ff", 4, [0, -2.2, 12], 18, 1.1); // front edge
+    box("#7c8dff", 2.2, [0, -9, 5], 14, 1.8); // underside, mid-flip
     const pmrem = new THREE.PMREMGenerator(gl);
-    const target = pmrem.fromScene(room, 0.03);
+    const target = pmrem.fromScene(room, 0.012);
     scene.environment = target.texture;
     return () => {
       scene.environment = null;
@@ -202,7 +217,7 @@ function Board() {
   const floor = useRef<THREE.Mesh>(null);
   const wall = useRef<THREE.Mesh>(null);
   const led = useRef<THREE.MeshStandardMaterial>(null);
-  const { camera, gl, size } = useThree();
+  const { camera, gl, scene, size } = useThree();
 
   const { atlas, canvas } = useMemo(() => {
     const canvas = document.createElement("canvas");
@@ -228,11 +243,16 @@ function Board() {
   }, [atlas, canvas]);
 
   const geo = useMemo(
-    () => ({ caps: KEYS.map(capGeometry), frame: caseGeometry(), base: baseGeometry(), shadow: shadowTexture() }),
+    () => ({ caps: KEYS.map(capGeometry), frame: caseGeometry(), base: baseGeometry(), shadow: shadowTexture(),
+      screw: new THREE.CylinderGeometry(0.13, 0.15, 0.05, 28),
+      socket: new THREE.CylinderGeometry(0.065, 0.065, 0.03, 6),
+      steel: new THREE.MeshStandardMaterial({ color: "#c3c6d2", roughness: 0.25, metalness: 1 }),
+      black: new THREE.MeshBasicMaterial({ color: "#050506" }),
+    }),
     [],
   );
-  const capMat = useMemo(() => new THREE.MeshStandardMaterial({ map: atlas, roughness: 0.7, metalness: 0 }), [atlas]);
-  const caseMat = useMemo(() => new THREE.MeshStandardMaterial({ color: "#26262a", roughness: 0.42, metalness: 0.55 }), []);
+  const capMat = useMemo(() => new THREE.MeshPhysicalMaterial({ map: atlas, vertexColors: true, roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.32 }), [atlas]);
+  const caseMat = useMemo(() => new THREE.MeshPhysicalMaterial({ color: "#3b3c43", roughness: 0.3, metalness: 1, clearcoat: 0.4, clearcoatRoughness: 0.2 }), []);
 
   const live = useRef({
     frames: [] as Frame[],
@@ -441,6 +461,9 @@ function Board() {
       "ZYX",
     );
 
+    // The lamps drift, and swing as it moves, so highlights travel over it.
+    if (!s.reduced) scene.environmentRotation.set(0, Math.sin(time * 0.35) * 0.3 + vel * 0.35, Math.sin(time * 0.23) * 0.12);
+
     if (g.visible) {
       const landed = rider.current?.update({
         pose: p, spinX: s.rx + flip, spinY: s.ry, vel, time, dt, scroll,
@@ -522,6 +545,7 @@ function Board() {
             geometry={geo.caps[i]}
             material={capMat}
             position={[k.x, 0.62, k.z]}
+            rotation={[SCULPT[Math.min(4, Math.floor(k.z + 2.5))], 0, 0]}
             userData={{ key: k.id }}
             castShadow
             receiveShadow
@@ -541,6 +565,12 @@ function Board() {
             </mesh>
           )),
         )}
+        {SCREWS.map(([x, z]) => (
+          <group key={`${x}${z}`} position={[x, -0.52, z]}>
+            <mesh geometry={geo.screw} material={geo.steel} />
+            <mesh geometry={geo.socket} material={geo.black} position={[0, -0.02, 0]} />
+          </group>
+        ))}
         <mesh position={[0, -0.535, 0]}>
           <boxGeometry args={[4.2, 0.02, 1.5]} />
           <meshStandardMaterial color="#1a32ff" roughness={0.6} />
@@ -561,10 +591,13 @@ export default function Keyboard3D({ onReady }: { onReady?: () => void }) {
         style={{ pointerEvents: "none" }}
         onCreated={onReady}
       >
-        <ambientLight intensity={0.25} />
+        <ambientLight intensity={0.05} />
+        {/* Rim lights from behind */}
+        <directionalLight position={[8, 12, -14]} intensity={1.3} color="#dfe4ff" />
+        <directionalLight position={[-16, 5, -6]} intensity={2} color="#5a70ff" />
         <directionalLight
-          position={[-9, 16, 18]}
-          intensity={2.1}
+          position={[-17, 13, 12]}
+          intensity={2.3}
           color="#ffffff"
           castShadow
           shadow-mapSize={[1536, 1024]}

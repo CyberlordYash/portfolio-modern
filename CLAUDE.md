@@ -25,17 +25,18 @@ This is a **Next.js 14 (App Router)** personal portfolio for Yash Sachan, deploy
 
 `app/page.tsx` composes one long scroll scene from `components/stage/` (styles in `app/stage.css`):
 
-- `HeroType` — wordmark that is a live prompt (type a command, press Enter); `Glints` is the shine that crosses it left to right along the letter edges
+- `HeroType` — wordmark that is a live prompt (type a command, press Enter)
 - `Ride` — pinned section where vertical scroll turns a curved 3D wall past the reader (work experience, projects). Letters and panel slices are placed on a cylinder one by one; opacity/overflow/mask only on those leaves, or the 3D flattens
 - `Sections` — Duties, AI, Tracks, Stack (paper wedge), About, Index (credentials + method)
 - `Contact` — zoom-out board and footer
 - `Keyboard3D` — one fixed WebGL canvas: a full-size keyboard ridden like a skateboard. `timeline.ts` turns `[data-scene]` elements into scroll keyframes (`SIZE` scales everything); `keys.ts` is the layout, key-press bus and rider cues (`signal`)
-- `Rider` — the pixel robot on the board (reuses `components/three/AgentModel`); jumps when the board flips, stands on the end when it hangs upright
+- `Robot` — the robot itself: moulded shell, glass visor with pixel eyes (`eyeLit` in `components/three/pixelAgent.ts`), limbs solved per frame from a pose
+- `Rider` — decides the robot's pose; jumps when the board flips, stands on the end when it hangs upright
 - `Sea` — still canvas picture behind About (painted once): blue horizon and ridgelines
 - `Thrusters` — nitro jets on the board's left edge
 - `Chrome` — masthead and bottom captions
 
-Older homepage sections (`components/Hero.tsx`, `Experience.tsx`, `Footer.tsx`, `components/three/*` except `AgentModel`, `pixelAgent`, `voxel`, …) are no longer imported.
+Older homepage sections (`components/Hero.tsx`, `Experience.tsx`, `Footer.tsx`, `components/three/*` except `pixelAgent`, `voxel`, …) are no longer imported.
 
 Sub-pages:
 

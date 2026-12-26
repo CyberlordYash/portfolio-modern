@@ -71,7 +71,7 @@ export default function PageLoader() {
         {open && <span className="horizon top-0" />}
       </div>
       {!open && (
-        <span ref={line} className="horizon top-1/2 -mt-px" style={{ transform: "scaleX(0)" }}>
+        <span ref={line} className="horizon top-1/2" style={{ transform: "scaleX(0)" }}>
           <i />
         </span>
       )}
