@@ -3,12 +3,13 @@
 import { useEffect, useRef, useState } from "react";
 import { signalLoaderDone } from "@/lib/loader-ready";
 
-/* A line draws out from the centre while the page loads, reaches both
-   edges, and the cover parts along it. */
+/* A black hole seen edge-on: its bright line draws out from the centre
+   while the page loads, reaches both edges, then splits in two and the
+   dark parts between the halves. */
 
 const DRAW_MS = 850;
 const REST = 0.22; // share of the width it holds at until the page has loaded
-const OPEN_MS = 700;
+const OPEN_MS = 800;
 const FALLBACK_MS = 4500;
 
 const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
@@ -62,13 +63,18 @@ export default function PageLoader() {
   const half = "absolute inset-x-0 h-[calc(50%+1px)] bg-paper transition-transform ease-[cubic-bezier(0.76,0,0.24,1)] motion-reduce:transition-none";
   return (
     <div aria-hidden className={`fixed inset-0 z-[9999] overflow-hidden ${open ? "pointer-events-none" : ""}`}>
-      <div className={`${half} top-0 ${open ? "-translate-y-full" : ""}`} style={{ transitionDuration: `${OPEN_MS}ms` }} />
-      <div className={`${half} bottom-0 ${open ? "translate-y-full" : ""}`} style={{ transitionDuration: `${OPEN_MS}ms` }} />
-      <span
-        ref={line}
-        className="absolute inset-x-0 top-1/2 -mt-px h-[2px] bg-mark transition-opacity duration-300"
-        style={{ transform: open ? "none" : "scaleX(0)", opacity: open ? 0 : 1 }}
-      />
+      {/* Each half carries its own copy of the line on its edge, so the line itself seems to split. */}
+      <div className={`${half} top-0 ${open ? "-translate-y-full" : ""}`} style={{ transitionDuration: `${OPEN_MS}ms` }}>
+        {open && <span className="horizon bottom-0" />}
+      </div>
+      <div className={`${half} bottom-0 ${open ? "translate-y-full" : ""}`} style={{ transitionDuration: `${OPEN_MS}ms` }}>
+        {open && <span className="horizon top-0" />}
+      </div>
+      {!open && (
+        <span ref={line} className="horizon top-1/2 -mt-px" style={{ transform: "scaleX(0)" }}>
+          <i />
+        </span>
+      )}
     </div>
   );
 }

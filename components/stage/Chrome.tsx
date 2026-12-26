@@ -33,10 +33,12 @@ export function Masthead({ ghost = false }: { ghost?: boolean }) {
   useEffect(() => {
     if (!open) return;
     lockScroll(true);
+    document.documentElement.dataset.menu = ""; // the board steps aside
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
     window.addEventListener("keydown", onKey);
     return () => {
       lockScroll(false);
+      delete document.documentElement.dataset.menu;
       window.removeEventListener("keydown", onKey);
     };
   }, [open]);
@@ -147,7 +149,7 @@ export function Strip({ until }: { until: string }) {
     <div className="strip grid4 cap" style={{ opacity: on ? 1 : 0 }}>
       <span>Bengaluru, IN</span>
       <span className="strip__threads">
-        Distributed systems · Performance engineering · Cloud native infra · Backend architecture
+        Distributed systems · Performance engineering · Cloud native infra<span> · Backend architecture</span>
       </span>
       <span className="strip__end">
         <span style={{ opacity: top ? 0 : 1 }}>Open to work</span>

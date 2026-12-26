@@ -65,7 +65,7 @@
   --paper: rgb(var(--paper-rgb));
   --ink: rgb(var(--ink-rgb));
   --ink-2: rgb(var(--ink-rgb) / 0.64); /* secondary copy */
-  --ink-3: rgb(var(--ink-rgb) / 0.44); /* captions, metadata */
+  --ink-3: rgb(var(--ink-rgb) / 0.52); /* captions, metadata: 4.5:1 or better */
   --rule: rgb(var(--ink-rgb) / 0.14);
   --rule-strong: rgb(var(--ink-rgb) / 0.3);
   --accent: rgb(var(--accent-rgb));
@@ -2206,4 +2206,42 @@ a.ptile--accent:hover {
   .spark-row {
     transition: none;
   }
+}
+
+/* ══ LOADER ══════════════════════════════════════════════════════
+   The line is the edge-on glow around a black hole: pure white in the
+   middle, cool blue towards the tips, light running along it. */
+.horizon {
+  position: absolute;
+  inset-inline: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, rgb(104 124 255 / 0.55) 12%, #c3cdff 30%, #fff 42%, #fff 58%, #c3cdff 70%, rgb(104 124 255 / 0.55) 88%, transparent);
+}
+.horizon::before {
+  content: "";
+  position: absolute;
+  inset: -46px 4%;
+  background:
+    radial-gradient(closest-side, rgb(255 255 255 / 0.6), rgb(190 203 255 / 0.18) 34%, transparent 72%) 50% 50% / 46% 40% no-repeat,
+    radial-gradient(closest-side, rgb(140 158 255 / 0.28), rgb(104 124 255 / 0.08) 52%, transparent);
+}
+.horizon i {
+  position: absolute;
+  inset: -1px 0;
+  overflow: hidden;
+}
+.horizon i::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 24%;
+  background: linear-gradient(90deg, transparent, #fff, transparent);
+  animation: horizon 0.9s linear infinite;
+}
+@keyframes horizon {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(420%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .horizon i { display: none; }
 }

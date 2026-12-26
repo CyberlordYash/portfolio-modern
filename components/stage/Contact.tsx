@@ -40,7 +40,7 @@ const Mini = {
   projects: (
     <div className="mini mini--mid mini--row">
       <span className="mini__shot">
-        <Image src="/oms.webp" alt="" fill unoptimized />
+        <Image src="/projects/oms.webp" alt="" fill unoptimized />
       </span>
       <b style={{ fontSize: "2.8em" }}>OMS</b>
     </div>
@@ -222,7 +222,7 @@ export default function Contact() {
             <dt className="cap cap--dim">Role</dt>
             <dd>Software Engineer, Zanskar Securities</dd>
             <dt className="cap cap--dim">Location</dt>
-            <dd>Bengaluru, India · IST</dd>
+            <dd>Bengaluru, IN · IST</dd>
             <dt className="cap cap--dim">Response</dt>
             <dd>Within 24 hours</dd>
           </dl>

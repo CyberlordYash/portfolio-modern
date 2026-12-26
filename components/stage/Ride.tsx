@@ -4,6 +4,7 @@ import React, { useEffect, useRef } from "react";
 import { useScrollFrame, useStill } from "./useScrollFrame";
 import { scrollToTarget } from "@/lib/smooth-scroll";
 import { typeOut } from "./keys";
+import { ENTER, REST } from "./timeline";
 
 /* ══════════════════════════════════════════════════════════════════
    RIDE — vertical scroll becomes a sideways drive past each stop
@@ -81,6 +82,11 @@ export default function Ride({
       name.style.setProperty("--w", `${last.offsetLeft + last.offsetWidth - x0}px`);
       Array.from(name.children).forEach((l) => (l as HTMLElement).style.setProperty("--x", `${x0 - (l as HTMLElement).offsetLeft}px`));
     });
+    // Strips a whole number of pixels wide, or rounding leaves hairlines between them.
+    t.querySelectorAll<HTMLElement>(".stop__panel").forEach((panel) => {
+      panel.style.width = "";
+      if (!still) panel.style.width = `${Math.round(panel.offsetWidth / SLICES) * SLICES}px`;
+    });
     // Offsets ignore transforms, which is exactly what's wanted here.
     const leftOf = (el: HTMLElement) => {
       let x = 0;
@@ -108,8 +114,8 @@ export default function Ride({
     geo.current = {
       top: r.getBoundingClientRect().top + window.scrollY,
       run: Math.max(1, r.offsetHeight - window.innerHeight),
-      from: vw * 1.02,
-      travel: vw * 1.02 + lastC - vw / 2,
+      from: vw * ENTER,
+      travel: vw * ENTER + lastC - vw / 2,
       vw,
       radius: vw * (vw < 900 ? 1.6 : 1),
       leaves,
@@ -131,7 +137,7 @@ export default function Ride({
       const p = (scroll - g.top) / g.run;
       if (p < -0.35 || p > 1.35) return;
       // Arrives a little early and rests on the closing line.
-      const x = g.from - clamp((p + 0.03) / 0.95, 0, 1) * g.travel;
+      const x = g.from - clamp((p + REST.early) / REST.span, 0, 1) * g.travel;
       const { vw, radius } = g;
       for (const { el, own, group, lift, half } of g.leaves) {
         const r = radius - lift;
@@ -205,7 +211,7 @@ export default function Ride({
     const el = track.current?.children[i] as HTMLElement | undefined;
     if (!el) return;
     const k = (g.from - g.vw / 2 + el.offsetLeft + el.offsetWidth / 2) / g.travel;
-    scrollToTarget(g.top + (k * 0.95 - 0.03) * g.run);
+    scrollToTarget(g.top + (k * REST.span - REST.early) * g.run);
   };
 
   return (

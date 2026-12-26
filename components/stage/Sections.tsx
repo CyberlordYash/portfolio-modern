@@ -325,7 +325,7 @@ export function About() {
               IIIT Sonepat, Haryana
             </dd>
           </div>
-          <div>
+          <div className="facts__links">
             <dt className="cap cap--dim">Recognition</dt>
             {RECOGNITION.map((r) => (
               <dd key={r.label}>

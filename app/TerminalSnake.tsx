@@ -141,7 +141,7 @@ export default function LoadTest() {
             reset();
             setOpen((o) => !o);
           }}
-          className="elink micro text-ink"
+          className="elink micro text-ink max-[899px]:-my-3 max-[899px]:py-3"
           aria-expanded={open}
         >
           {open ? "Close ×" : "Run a load test ↗"}

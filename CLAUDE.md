@@ -61,7 +61,7 @@ Detection logic lives in each `*-store.ts` file — it checks for Netlify env va
 
 ### Content Data
 
-Homepage copy (jobs, stack, AI tracks, certificates, facts, links) lives in `data/portfolio.ts`; projects live in `data/index.tsx`.
+Homepage copy (jobs, stack, AI tracks, certificates, facts, links) lives in `data/portfolio.ts`; projects live in `data/index.tsx`. Project posters are `public/projects/*.webp` (1440×900: logo and headline on the left, phone screen on the right, each in its own app's colours).
 
 ### UI Components
 

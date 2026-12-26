@@ -117,7 +117,7 @@ export const JOBS: Job[] = [
     link: { label: "ambill.ai", href: "https://www.ambill.ai/" },
     tech: ["Next.js", "React", "TypeScript", "Tailwind CSS", "FeatherJS", "PostgreSQL", "GCP"],
     app: {
-      img: "/work/ambill.webp",
+      img: "/work/ambill-app.webp",
       href: "https://www.ambill.ai/",
       cta: "Visit ambill.ai ↗",
     },
