@@ -76,6 +76,9 @@
 .mast--ghost { background: linear-gradient(var(--paper) calc(100% - 36px), transparent); }
 .mast b { display: block; font-weight: 700; color: var(--ink); }
 .mast span, .mast p { color: var(--ink-3); }
+.mast__id { display: flex; align-items: center; gap: 10px; width: max-content; height: 36px; }
+/* As tall as the two lines beside it: cap tops of the first to the baseline of the second. */
+.mast__logo { flex: none; align-self: flex-start; width: 24.65px; height: 27px; margin-top: 4.25px; }
 .mast__mid ul { display: flex; width: max-content; gap: 0 12px; margin-top: 10px; white-space: nowrap; }
 .mast__mid li a { font-weight: 700; color: var(--ink); }
 .mast__mid li a:hover, .mast__cta a:hover { color: var(--mark); }
@@ -528,4 +531,7 @@ a.panel3:hover .panel3__cta > span, a.panel3:focus-visible .panel3__cta > span {
   .ride--still .stop__cap, .ride--still .stop__word, .ride--still .stop__panel { position: relative; top: 0; }
   .ride--still .stop { display: flex; flex-direction: column; gap: 16px; }
   .ride--still .stop__word { order: 3; gap: 8px !important; }
+}
+@media (max-width: 359px) {
+  .strip__box { padding-inline: 8px; font-size: 9.5px; letter-spacing: 0; }
 }

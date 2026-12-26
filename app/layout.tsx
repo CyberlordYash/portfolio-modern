@@ -61,9 +61,9 @@ export const metadata: Metadata = {
     "Zanskar Research",
     "Java Spring Boot",
   ],
-  authors: [{ name: "Yash Sachan", url: "https://yashsachan.com" }],
+  authors: [{ name: "Yash Sachan", url: "https://www.yashsachan.com" }],
   creator: "Yash Sachan",
-  metadataBase: new URL("https://yashsachan.com"),
+  metadataBase: new URL("https://www.yashsachan.com"),
 
   alternates: {
     canonical: "/",
@@ -71,7 +71,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "Yash Sachan | Backend & Systems Engineer",
     description: "Specializing in Golang, HFT, and Low-Latency Infrastructure.",
-    url: "https://yashsachan.com",
+    url: "https://www.yashsachan.com",
     siteName: "Yash Sachan Portfolio",
     locale: "en_US",
     type: "website",
@@ -125,7 +125,7 @@ export default function RootLayout({
               "@context": "https://schema.org",
               "@type": "Person",
               name: "Yash Sachan",
-              url: "https://yashsachan.com",
+              url: "https://www.yashsachan.com",
               jobTitle: "Software Engineer",
               worksFor: {
                 "@type": "Organization",

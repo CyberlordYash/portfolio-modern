@@ -18,7 +18,7 @@ import type { MetadataRoute } from "next";
    a feature, not a config change, and belongs in its own pass.
 ══════════════════════════════════════════════════════════════════ */
 
-const BASE_URL = "https://yashsachan.com";
+const BASE_URL = "https://www.yashsachan.com";
 
 export default function sitemap(): MetadataRoute.Sitemap {
   return [

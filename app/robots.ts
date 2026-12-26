@@ -27,6 +27,6 @@ export default function robots(): MetadataRoute.Robots {
       allow: "/",
       disallow: ["/worklog", "/gym", "/api/"],
     },
-    sitemap: "https://yashsachan.com/sitemap.xml",
+    sitemap: "https://www.yashsachan.com/sitemap.xml",
   };
 }

@@ -6,10 +6,13 @@ import { PageFoot, TopBar } from "@/components/ui/Folio";
    everything a crawler should read — headings, explanatory copy, the
    FAQ, structured data — ships as static HTML around it. */
 
-const PAGE_URL = "https://yashsachan.com/typing";
+const PAGE_URL = "https://www.yashsachan.com/typing";
 const TITLE = "Typing Speed Test – Free WPM & Accuracy Test Online";
 const DESCRIPTION =
   "Take a free online typing speed test. Measure your words per minute (WPM), accuracy and consistency in a clean, Monkeytype-style typing test — 15, 30, 60 or 120 second and word-count modes, with punctuation and numbers.";
+
+/* A page that sets its own openGraph loses the site-wide image, so name it. */
+const SHARE_IMAGE = { url: "/opengraph-image.jpg", width: 1200, height: 630 };
 
 export const metadata: Metadata = {
   title: { absolute: TITLE },
@@ -38,11 +41,13 @@ export const metadata: Metadata = {
     description: DESCRIPTION,
     url: PAGE_URL,
     type: "website",
+    images: [SHARE_IMAGE],
   },
   twitter: {
     card: "summary_large_image",
     title: TITLE,
     description: DESCRIPTION,
+    images: [SHARE_IMAGE],
   },
 };
 
@@ -102,7 +107,7 @@ const jsonLd = {
       browserRequirements: "Requires JavaScript",
       isAccessibleForFree: true,
       offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
-      author: { "@type": "Person", name: "Yash Sachan", url: "https://yashsachan.com" },
+      author: { "@type": "Person", name: "Yash Sachan", url: "https://www.yashsachan.com" },
     },
     {
       "@type": "FAQPage",
@@ -115,7 +120,7 @@ const jsonLd = {
     {
       "@type": "BreadcrumbList",
       itemListElement: [
-        { "@type": "ListItem", position: 1, name: "Home", item: "https://yashsachan.com" },
+        { "@type": "ListItem", position: 1, name: "Home", item: "https://www.yashsachan.com" },
         { "@type": "ListItem", position: 2, name: "Typing Speed Test", item: PAGE_URL },
       ],
     },

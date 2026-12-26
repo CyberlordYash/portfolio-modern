@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { EMAIL, LINKS } from "@/data/portfolio";
 import { lockScroll, scrollToTarget } from "@/lib/smooth-scroll";
+import { Logo } from "./Logo";
 import { useScrollFrame } from "./useScrollFrame";
 
 /* The fixed frame around the page: a four-column masthead and a line of
@@ -48,8 +49,11 @@ export function Masthead({ ghost = false }: { ghost?: boolean }) {
     <Tag className={`mast ${ghost ? "mast--ghost" : ""}`} aria-hidden={ghost || undefined}>
       <div className="grid4 mast__row">
         <a href="#home" tabIndex={tab} onClick={go("home")} className="mast__id">
-          <b>Yash Sachan</b>
-          <span>Software engineer</span>
+          <Logo className="mast__logo" on={ghost ? "paper" : "dark"} />
+          <span>
+            <b>Yash Sachan</b>
+            Software engineer
+          </span>
         </a>
 
         <div className="mast__mid">

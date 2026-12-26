@@ -16,7 +16,7 @@ export const metadata: Metadata = {
     title: "Writing | Yash Sachan",
     description:
       "Notes on backend engineering, distributed systems, and building for high-frequency trading.",
-    url: "https://yashsachan.com/blogs",
+    url: "https://www.yashsachan.com/blogs",
   },
 };
 
