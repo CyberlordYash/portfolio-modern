@@ -69,7 +69,7 @@ export function Duties() {
           {JOBS.map((j, i) => (
             <div key={j.idx} className="jobcard" style={{ "--tint": j.tint } as React.CSSProperties} data-on={i === active || undefined} aria-hidden={i !== active}>
               <span className="jobcard__logo">
-                <Image src={j.logo} alt="" fill sizes="96px" />
+                <Image src={j.logo} alt="" fill sizes="96px" loading="eager" />
               </span>
               <div>
                 <p className="jobcard__name tint">{j.company}</p>

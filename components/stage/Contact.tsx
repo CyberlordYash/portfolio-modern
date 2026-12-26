@@ -23,7 +23,7 @@ const Mini = {
     <div className="mini mini--mid mini--row">
       <b style={{ fontSize: "2.4em" }}>Zanska</b>
       <span className="mini__board">
-        <Image src="/work/nubra.webp" alt="" fill sizes="160px" />
+        <Image src="/work/nubra.webp" alt="" fill unoptimized />
       </span>
     </div>
   ),
@@ -40,7 +40,7 @@ const Mini = {
   projects: (
     <div className="mini mini--mid mini--row">
       <span className="mini__shot">
-        <Image src="/oms.webp" alt="" fill sizes="160px" />
+        <Image src="/oms.webp" alt="" fill unoptimized />
       </span>
       <b style={{ fontSize: "2.8em" }}>OMS</b>
     </div>

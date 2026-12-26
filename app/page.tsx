@@ -1,7 +1,6 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import Image from "next/image";
 import { useEffect, useState } from "react";
 import "./stage.css";
 import { JOBS, LINKS, PROJECT_SHORT } from "@/data/portfolio";
@@ -15,6 +14,16 @@ import { useLoaderDone } from "@/lib/loader-ready";
 
 const Keyboard3D = dynamic(() => import("@/components/stage/Keyboard3D"), { ssr: false });
 
+/* These files are already small and sized for the page, so they skip the
+   on-demand resizer (slow on its first hit after a deploy) and load with the
+   page instead of on approach. Every strip shares the one download, and
+   decodes before it is painted, so a panel never arrives blank. */
+// A plain <img>: next/image forces decoding="async".
+const Shot = ({ src }: { src: string }) => (
+  // eslint-disable-next-line @next/next/no-img-element
+  <img src={src} alt="" loading="eager" decoding="sync" className="shot" />
+);
+
 const jobStops: Stop[] = JOBS.map((j) => ({
   key: j.idx,
   name: j.short,
@@ -24,7 +33,7 @@ const jobStops: Stop[] = JOBS.map((j) => ({
   tint: j.tint,
   href: j.app.href,
   cta: j.app.cta,
-  panel: <Image src={j.app.img} alt="" fill sizes="(max-width: 900px) 86vw, 40vw" className="shot" />,
+  panel: <Shot src={j.app.img} />,
 }));
 
 const projectStops: Stop[] = projects.map((p) => ({
@@ -35,7 +44,7 @@ const projectStops: Stop[] = projects.map((p) => ({
   body: p.title === (PROJECT_SHORT[p.id] ?? p.title) ? p.des : `${p.title}. ${p.des}`,
   href: p.link || undefined,
   cta: p.link.includes("github.com") ? "View source ↗" : "Visit live site ↗",
-  panel: <Image src={p.img} alt="" fill sizes="(max-width: 900px) 86vw, 40vw" className="shot" />,
+  panel: <Shot src={p.img} />,
 }));
 
 export default function Home() {
