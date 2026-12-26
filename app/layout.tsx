@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Inter_Tight, Space_Mono } from "next/font/google";
+import localFont from "next/font/local";
 import Script from "next/script";
 import "./globals.css";
 import PageLoader from "@/components/PageLoader";
@@ -8,18 +8,23 @@ import SmoothScroll from "@/components/SmoothScroll";
 /* Inter Tight carries everything you read: light at display sizes, with
    its true italic answering on the second line of a heading. Space Mono
    handles captions, labels and small print. */
-const display = Inter_Tight({
-  subsets: ["latin"],
+// Files live in the repo, so a build never depends on reaching Google Fonts.
+const display = localFont({
+  src: [
+    { path: "./fonts/InterTight.woff2", weight: "300 500", style: "normal" },
+    { path: "./fonts/InterTight-Italic.woff2", weight: "300 500", style: "italic" },
+  ],
   variable: "--font-display",
-  weight: ["300", "400", "500"],
-  style: ["normal", "italic"],
   display: "swap",
 });
-const mono = Space_Mono({
-  subsets: ["latin"],
+const mono = localFont({
+  src: [
+    { path: "./fonts/SpaceMono-400.woff2", weight: "400", style: "normal" },
+    { path: "./fonts/SpaceMono-700.woff2", weight: "700", style: "normal" },
+  ],
   variable: "--font-mono",
-  weight: ["400", "700"],
   display: "swap",
+  adjustFontFallback: false,
 });
 
 // 1. Dynamic Viewport Configuration

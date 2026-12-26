@@ -195,14 +195,23 @@
 
 /* ── (02) (04) The ride ── */
 .ride { position: relative; z-index: 10; }
-.ride__stage { position: sticky; top: 0; height: 100vh; overflow: clip; }
-.ride__track { position: absolute; top: 0; left: 0; height: 100%; display: flex; will-change: transform; }
+.ride__stage { position: sticky; top: 0; height: 100vh; overflow: clip; perspective: 95vw; perspective-origin: 50% 42%; }
+/* One 3D space down to the leaves; anything that flattens (opacity, overflow,
+   mask) belongs on a leaf, never on these. */
+.ride:not(.ride--still) :is(.ride__track, .stop, .stop__cap, .stop__word, .stop__name, .stop__panel, .panel3, .ride__end) { transform-style: preserve-3d; }
+.ride [data-leaf], .slice { backface-visibility: hidden; }
+.ride [data-leaf] { opacity: calc(1 - var(--dim, 0)); }
+.ride__track { position: absolute; top: 0; left: 0; height: 100%; display: flex; }
 .stop { position: relative; flex: none; width: 68vw; height: 100%; margin-right: 12vw; }
-.stop__cap { position: absolute; top: 23.5vh; inset-inline: 0; display: flex; justify-content: space-between; gap: 24px; opacity: calc(1 - var(--dim, 0)); color: var(--ink-2); }
+.stop__cap { position: absolute; top: 23.5vh; inset-inline: 0; display: flex; justify-content: space-between; gap: 24px; color: var(--ink-2); }
 .stop__tags { color: var(--ink); text-align: right; }
-.stop__word { position: absolute; top: 28vh; height: 38.5vh; left: 0; width: 46vw; display: flex; flex-direction: column; justify-content: space-between; opacity: calc(1 - var(--dim, 0)); }
+.stop__word { position: absolute; top: 28vh; height: 38.5vh; left: 0; width: 46vw; display: flex; flex-direction: column; justify-content: space-between; }
 .stop__body { max-width: 27vw; font-family: var(--font-mono); font-size: 13px; line-height: 1.6; color: var(--ink-2); }
-.stop__name { font-size: min(11.6vw, 23vh); font-weight: 300; line-height: 0.82; letter-spacing: -0.045em; white-space: nowrap; padding-bottom: 0.1em; }
+.stop__name { font-size: min(11.6vw, 23vh); font-weight: 300; line-height: 0.82; letter-spacing: -0.045em; white-space: nowrap; }
+/* Letters are leaves. Each shows its part of one gradient, and stands on the
+   floor line over its own reflection. */
+.stop__name > span { position: relative; display: inline-block; white-space: pre; padding: 0 0.06em 0.2em 0; margin: 0 -0.06em -0.1em 0; color: transparent; background: linear-gradient(100deg, #fff 22%, var(--tint, #fff)) var(--x, 0) 0 / var(--w, 100%) 100% no-repeat; -webkit-background-clip: text; background-clip: text; }
+.stop__name > span::after { content: attr(data-c) / ""; position: absolute; left: 0; top: calc(100% - 0.37em); padding: inherit; transform: scaleY(-1); background: linear-gradient(to top, transparent 23%, rgb(255 255 255 / 0.24) 24%, transparent 68%); -webkit-background-clip: text; background-clip: text; }
 .stop__panel { position: absolute; top: 28vh; right: 0; width: min(39vw, 61.6vh); aspect-ratio: 16 / 10; }
 
 /* Side by side: each name runs into its panel, half its last letter
@@ -228,24 +237,23 @@
   .ride[data-scene="projects"]:not(.ride--still) .stop__panel { top: calc(21vh + 13vw); width: 72vw; }
 }
 
-.panel3 { position: absolute; inset: 0; display: block; overflow: hidden; background: #0b0b0c; }
-.panel3__dim { position: absolute; inset: 0; background: var(--room); opacity: var(--dim, 0); }
+.panel3 { position: absolute; inset: 0; display: block; }
+/* A panel is --n flat strips following the curve. Each overlaps the next by a
+   pixel of the same picture, so no seam shows. */
+.slice { position: absolute; top: 0; left: calc(100% / var(--n) * var(--k)); width: calc(100% / var(--n)); height: 100%; }
+.slice__win { position: absolute; inset: 0 -1px 0 0; overflow: hidden; background: #0b0b0c; }
+.slice__pic { position: absolute; top: 0; height: 100%; left: calc((100% - 1px) * var(--k) * -1); width: calc((100% - 1px) * var(--n)); }
+.slice__win::after { content: ""; position: absolute; inset: 0; --shade: linear-gradient(90deg, rgb(0 0 0 / var(--d0, 0)), rgb(0 0 0 / var(--d1, 0))); background: var(--shade); }
+.slice__win--mirror { top: calc(100% + 1.2vh); bottom: auto; height: 100%; transform: scaleY(-1); background: #000; }
+.slice__win--mirror::after { background: linear-gradient(to top, rgb(0 0 0 / 0.64), #000 58%), var(--shade); }
 .panel3 .shot { object-fit: cover; object-position: top left; transition: transform 0.9s cubic-bezier(0.16, 1, 0.3, 1); }
 a.panel3:hover .shot { transform: scale(1.03); }
-.panel3__cta { position: absolute; left: 0; bottom: 0; padding: 7px 12px; background: var(--solid); color: #fff; transform: translateY(101%); transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1); }
-a.panel3:hover .panel3__cta, a.panel3:focus-visible .panel3__cta { transform: none; }
-.panel3--mirror {
-  top: calc(100% + 2.4vh);
-  bottom: auto;
-  height: 100%;
-  transform: scaleY(-1);
-  opacity: 0.2;
-  -webkit-mask: linear-gradient(transparent 48%, #000);
-  mask: linear-gradient(transparent 48%, #000);
-}
+.panel3__cta { position: absolute; left: 0; bottom: 0; overflow: hidden; }
+.panel3__cta > span { display: block; padding: 7px 12px; background: var(--solid); color: #fff; transform: translateY(101%); transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1); }
+a.panel3:hover .panel3__cta > span, a.panel3:focus-visible .panel3__cta > span { transform: none; }
 
 .ride__end { flex: none; width: 88vw; display: grid; align-items: center; }
-.outro { text-align: center; padding-bottom: 14vh; opacity: calc(1 - var(--dim, 0)); }
+.outro { text-align: center; padding-bottom: 14vh; }
 .outro p { font-size: clamp(2.4rem, 7vw, 7.2rem); font-weight: 300; line-height: 0.95; letter-spacing: -0.04em; text-wrap: balance; }
 .outro .cap { display: inline-flex; align-items: center; gap: 12px; margin-top: 28px; }
 .outro .cap i { width: 28px; height: 1px; background: var(--mark); }
@@ -325,6 +333,7 @@ a.panel3:hover .panel3__cta, a.panel3:focus-visible .panel3__cta { transform: no
 
 /* ── (07) About ── */
 .about { position: relative; z-index: 10; min-height: 100vh; padding-bottom: 14vh; }
+.sea { position: absolute; inset: 0; width: 100%; height: 100%; }
 .about__caps { position: relative; display: flex; justify-content: space-between; padding: 130px var(--g) 0; }
 .about__in { position: relative; align-items: start; row-gap: 5vh; padding-top: calc(47vh - 148px); }
 .about__in .big { grid-column: 2 / 5; }
@@ -436,7 +445,7 @@ a.panel3:hover .panel3__cta, a.panel3:focus-visible .panel3__cta { transform: no
   .stop__name { font-size: 17.5vw; }
   .stop__body { max-width: none; font-size: 12px; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
   .stop__panel { top: calc(21vh + 16vw); left: 0; right: auto; width: 86vw; }
-  .panel3--mirror { display: none; }
+  .slice__win--mirror, .stop__name > span::after { display: none; }
 
   .duties { padding-block: 14vh 6vh; }
   .duties__side { display: none; }

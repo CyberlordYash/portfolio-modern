@@ -65,7 +65,7 @@ export default function Home() {
         title="Work experience"
         stops={jobStops}
         end={
-          <div className="outro" data-ride={3}>
+          <div className="outro" data-leaf={0} data-ride={3}>
             <p>
               I build the parts nobody sees<span className="is-accent">.</span>
             </p>
@@ -82,7 +82,7 @@ export default function Home() {
         title="Projects"
         stops={projectStops}
         end={
-          <div className="outro" data-ride={projectStops.length}>
+          <div className="outro" data-leaf={0} data-ride={projectStops.length}>
             <p>
               <a href={LINKS.github} target="_blank" rel="noopener noreferrer">
                 More on GitHub <span className="is-accent">↗</span>

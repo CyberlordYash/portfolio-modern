@@ -18,6 +18,7 @@ import {
 } from "@/data/portfolio";
 import TerminalSnake from "@/app/TerminalSnake";
 import { Masthead } from "./Chrome";
+import Sea from "./Sea";
 import { useScrollFrame, useStill } from "./useScrollFrame";
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -294,6 +295,7 @@ export function Stack() {
 export function About() {
   return (
     <section id="about" data-scene="about" className="about">
+      <Sea />
       <div className="about__caps cap">
         <span>(07) About</span>
       </div>
