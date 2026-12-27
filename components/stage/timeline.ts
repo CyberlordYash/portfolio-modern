@@ -52,6 +52,42 @@ const pose = (p: Partial<Pose>): Pose => {
   return full;
 };
 
+/** Where the rider stands while the job panels go by: beside their button,
+    which is in the same place on every panel. All in px. */
+export type Stand = {
+  /** Feet, in the viewport, once a panel is pinned. */
+  x: number;
+  y: number;
+  height: number;
+  top: number;
+  end: number;
+  vh: number;
+  /** Scroll from one panel to the next, and how many there are. */
+  pitch: number;
+  panels: number;
+};
+
+export function standOf(vh: number): Stand | null {
+  const scene = document.querySelector<HTMLElement>('[data-scene="duties"]');
+  const all = scene?.querySelectorAll<HTMLElement>(".duty");
+  const panel = all?.[0];
+  const button = panel?.querySelector(".duty__open");
+  if (!scene || !all || !panel || !button) return null;
+  const b = button.getBoundingClientRect();
+  const height = b.height * 1.78;
+  const top = scene.getBoundingClientRect().top + window.scrollY;
+  return {
+    x: b.right + 6 + height * 0.8, // room for its arm to point
+    y: b.bottom - panel.getBoundingClientRect().top - height * 0.085, // its toes point at the camera, so they reach lower
+    height,
+    top,
+    end: top + scene.offsetHeight - vh,
+    vh,
+    pitch: panel.offsetHeight + (all[1] ? parseFloat(getComputedStyle(all[1]).marginTop) : 0),
+    panels: all.length,
+  };
+}
+
 export function buildTimeline(vw: number, vh: number): Frame[] {
   const small = vw < 900;
   const frames: Frame[] = [];
@@ -123,10 +159,12 @@ export function buildTimeline(vw: number, vh: number): Frame[] {
 
   const duties = scene("duties");
   if (duties) {
-    const off: Partial<Pose> = { y: -0.85, s: 0.7, rx: 60 };
-    // Full-screen pictures: the board waits below.
-    add(duties.top - vh * 0.3, off);
-    add(duties.end, off);
+    const off: Partial<Pose> = { y: -0.85, s: small ? 0.6 : 0.3, rx: 60 };
+    // Full-screen pictures: the board drops away and waits below, while its
+    // rider hops off to stand by the button (`standOf`).
+    add(duties.top - vh * 0.7, { ...cruise, cruise: 0 });
+    add(duties.top - vh * 0.32, off);
+    add(duties.end + vh * 0.05, off);
   }
 
   ride("projects", (i) => i % 2 === 0);

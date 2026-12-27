@@ -24,6 +24,8 @@ export type RobotPose = {
   /** Arm raise, 0 at rest and about 1.5 fully up: screen-right, screen-left. */
   wave: number;
   waveLeft: number;
+  /** 0..1: the screen-left arm straightens out to point sideways. */
+  point: number;
   tipPulse: number;
   /** 0..1: knees bent; feet pulled up in the air. */
   crouch: number;
@@ -144,6 +146,7 @@ const Robot = forwardRef<RobotHandle>(function Robot(_, ref) {
   const torso = useRef<THREE.Group>(null);
   const head = useRef<THREE.Group>(null);
   const tip = useRef<THREE.Mesh>(null);
+  const finger = useRef<THREE.Group>(null);
   /** Per limb: upper, lower, joint, end. Arms right, left; legs right, left. */
   const limbs = useRef<(THREE.Object3D | null)[][]>([[], [], [], []]);
 
@@ -177,6 +180,7 @@ const Robot = forwardRef<RobotHandle>(function Robot(_, ref) {
         joint: new THREE.SphereGeometry(0.175, 20, 16),
         hand: squircle(0.25, 0.26, 0.23, 2.5, 10),
         thumb: new THREE.CapsuleGeometry(0.075, 0.12, 5, 12),
+        finger: new THREE.CapsuleGeometry(0.1, 0.42, 5, 14),
         boot: squircle(0.34, 0.2, 0.5, 3, 12),
         sole: squircle(0.37, 0.075, 0.53, 4, 12),
       },
@@ -262,11 +266,18 @@ const Robot = forwardRef<RobotHandle>(function Robot(_, ref) {
             // Arms: out from the body as they rise, forearms leading.
             const [upper, fore, elbow, hand] = limbs.current[i];
             const r = Math.max(-0.1, Math.min(1.15, (side > 0 ? p.wave : p.waveLeft) / 1.5));
-            const s = 0.62 + r * 1.0;
-            const f = 0.28 + r * 2.1;
+            const aim = side < 0 ? p.point : 0;
+            const s = THREE.MathUtils.lerp(0.62 + r * 1.0, 1.42, aim);
+            const f = THREE.MathUtils.lerp(0.28 + r * 2.1, 1.84, aim);
             a.set(side * 0.78, hips + 0.56, 0.02);
-            mid.set(a.x + side * Math.sin(s) * UPPER, a.y - Math.cos(s) * UPPER, 0.1);
-            b.set(mid.x + side * Math.sin(f) * FORE, mid.y - Math.cos(f) * FORE, 0.34);
+            // Its arms are short beside that head, so they reach out to point.
+            const u = UPPER * (1 + aim * 0.3);
+            const w = FORE * (1 + aim * 0.6);
+            mid.set(a.x + side * Math.sin(s) * u, a.y - Math.cos(s) * u, 0.1 + aim * 0.25);
+            b.set(mid.x + side * Math.sin(f) * w, mid.y - Math.cos(f) * w, 0.34 + aim * 0.3);
+            upper?.scale.setY(1 + aim * 0.3);
+            fore?.scale.setY(1 + aim * 0.6);
+            if (side < 0) finger.current?.scale.set(1, Math.max(0.001, aim), 1);
             elbow?.position.copy(mid);
             lay(upper, a, mid);
             lay(fore, mid, b);
@@ -323,6 +334,11 @@ const Robot = forwardRef<RobotHandle>(function Robot(_, ref) {
             {i < 2 ? (
               <>
                 <mesh geometry={geo.hand} material={mat.blue} castShadow />
+                {i === 1 && (
+                  <group ref={finger} position={[0, -0.18, 0]}>
+                    <mesh geometry={geo.finger} material={mat.blue} position={[0, -0.24, 0]} />
+                  </group>
+                )}
                 <mesh geometry={geo.thumb} material={mat.blue} position={[i ? 0.2 : -0.2, 0.02, 0.1]} rotation={[0, 0, i ? -0.6 : 0.6]} />
               </>
             ) : (

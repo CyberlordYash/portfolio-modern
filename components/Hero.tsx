@@ -14,7 +14,7 @@ import { EASE } from "@/components/ui/Reveal";
 import Streaks from "@/components/ui/Streaks";
 import { useLoaderDone } from "@/lib/loader-ready";
 /* Brand glyphs come from react-icons' Simple Icons set (already a
-   dependency) rather than being hand-drawn here — one import, correct
+   dependency) rather  than being hand-drawn here — one import, correct
    marks, and they track upstream when a brand refreshes its logo. */
 import { SiGithub, SiLinkedin, SiLeetcode, SiCodechef } from "react-icons/si";
 
@@ -157,10 +157,13 @@ const Hero = () => {
     // HH:MM only changes on the minute — re-rendering the hero every
     // second was a needless reconcile under the scroll-linked stage.
     let id: ReturnType<typeof setInterval> | undefined;
-    const align = setTimeout(() => {
-      tick();
-      id = setInterval(tick, 60_000);
-    }, 60_000 - (Date.now() % 60_000) + 50);
+    const align = setTimeout(
+      () => {
+        tick();
+        id = setInterval(tick, 60_000);
+      },
+      60_000 - (Date.now() % 60_000) + 50,
+    );
     return () => {
       clearTimeout(align);
       if (id) clearInterval(id);

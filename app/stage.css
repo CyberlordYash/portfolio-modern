@@ -76,9 +76,7 @@
 .mast--ghost { background: linear-gradient(var(--paper) calc(100% - 36px), transparent); }
 .mast b { display: block; font-weight: 700; color: var(--ink); }
 .mast span, .mast p { color: var(--ink-3); }
-.mast__id { display: flex; align-items: center; gap: 10px; width: max-content; height: 36px; }
-/* As tall as the two lines beside it: cap tops of the first to the baseline of the second. */
-.mast__logo { flex: none; align-self: flex-start; width: 24.65px; height: 27px; margin-top: 4.25px; }
+.mast__id { width: max-content; }
 .mast__mid ul { display: flex; width: max-content; gap: 0 12px; margin-top: 10px; white-space: nowrap; }
 .mast__mid li a { font-weight: 700; color: var(--ink); }
 .mast__mid li a:hover, .mast__cta a:hover { color: var(--mark); }
@@ -291,6 +289,9 @@ a.panel3:hover .panel3__cta > span, a.panel3:focus-visible .panel3__cta > span {
 
 /* ── (03) On the job ── */
 .duties { position: relative; z-index: 10; }
+/* Each panel holds for a while before the next one slides over it. */
+.duty + .duty { margin-top: 85vh; }
+.duties::after { content: ""; display: block; height: 55vh; }
 .duty { position: sticky; top: 0; height: 100vh; height: 100svh; min-height: 620px; overflow: hidden; background: #000; }
 .duty picture { position: absolute; inset: 0; }
 .duty img { width: 100%; height: 100%; object-fit: cover; object-position: 100% 40%; }
@@ -298,11 +299,14 @@ a.panel3:hover .panel3__cta > span, a.panel3:focus-visible .panel3__cta > span {
 .duty picture::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, #000 26%, rgb(0 0 0 / 0.86) 46%, rgb(0 0 0 / 0.62) 60%, rgb(0 0 0 / 0) 78%), linear-gradient(0deg, #000, rgb(0 0 0 / 0) 26%), linear-gradient(180deg, #000 60px, rgb(0 0 0 / 0) 30%); }
 .duty__in { position: absolute; inset: auto var(--g) 64px; display: grid; justify-items: start; pointer-events: none; }
 .duty h3 { margin: 12px 0 0 -0.04em; padding-left: 0.04em; font-size: clamp(2.8rem, 6.6vw, 7.4rem); font-weight: 300; line-height: 1; letter-spacing: -0.045em; }
+.duty__at { display: flex; flex-wrap: wrap; gap: 0 22px; }
+.duty__at > span + span { color: var(--ink-2); }
+.duty h3 .tint { white-space: nowrap; }
 .duty__lead { margin-top: 14px; font-size: clamp(1.3rem, 2vw, 2rem); line-height: 1.2; letter-spacing: -0.025em; }
 .duty__about { max-width: 31em; margin-top: 10px; font-size: clamp(1rem, 1.12vw, 1.15rem); line-height: 1.45; color: var(--ink-2); text-wrap: pretty; }
 .duty ul { display: flex; flex-wrap: wrap; gap: 6px 22px; margin-top: 20px; color: var(--ink-2); }
 .duty li::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 8px; background: var(--mark); vertical-align: 1px; }
-.duty__open { margin-top: 28px; padding: 13px 22px; background: var(--solid); color: #fff !important; pointer-events: auto; transition: background 0.2s; }
+.duty__open { margin-top: 48px; /* headroom for the robot beside it */ padding: 13px 22px; background: var(--solid); color: #fff !important; pointer-events: auto; transition: background 0.2s; }
 .duty__open:hover { background: #3148ff; }
 /* The whole panel is the link. */
 .duty__open::after { content: ""; position: absolute; inset: -100vh -100vw; }
@@ -485,7 +489,7 @@ a.panel3:hover .panel3__cta > span, a.panel3:focus-visible .panel3__cta > span {
 
   .duty { min-height: 560px; }
   .duty img { object-position: 50% 0; }
-  .duty picture::after { background: linear-gradient(0deg, #000 34%, rgb(0 0 0 / 0.8) 52%, rgb(0 0 0 / 0) 78%), linear-gradient(180deg, #000 50px, rgb(0 0 0 / 0) 20%); }
+  .duty picture::after { background: linear-gradient(0deg, #000 300px, rgb(0 0 0 / 0.82) 440px, rgb(0 0 0 / 0) 650px), linear-gradient(180deg, #000 50px, rgb(0 0 0 / 0) 20%); }
   .duty__in { bottom: 68px; }
   .duty h3 { font-size: 13vw; }
 

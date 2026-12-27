@@ -18,6 +18,7 @@ import type { Pose } from "./timeline";
 
 const RAD = Math.PI / 180;
 const SIZE = 0.86;
+const TALL = 4.5; // unscaled, feet to antenna
 const DECK = 0.93; // top of the keycaps
 const JUMP = 4.4; // clears the board standing on edge
 const PITCH = 25; // leans back from the board so the face stays in view
@@ -27,6 +28,21 @@ const SLEEP_AFTER = 40;
 const ACTS = { look: 1.8, wink: 0.9, ping: 1.1, stretch: 1.4, hop: 0.9, spin: 1 } as const;
 type Act = keyof typeof ACTS;
 const ACT_NAMES = Object.keys(ACTS) as Act[];
+
+/** A place off the board to stand, in the board's units. */
+export type Spot = {
+  /** How far it has hopped there, 0..1. */
+  k: number;
+  x: number;
+  y: number;
+  /** Of the whole robot. */
+  height: number;
+  /** The same place as fractions of the viewport. */
+  sx: number;
+  sy: number;
+  /** Which panel it stands on; it hops when a new one slides in. */
+  panel: number;
+};
 
 export type RiderFrame = {
   pose: Pose;
@@ -40,6 +56,7 @@ export type RiderFrame = {
   vw: number;
   vh: number;
   reduced: boolean;
+  spot: Spot | null;
 };
 export type RiderHandle = {
   /** Returns true on the frame it touches down after a jump. */
@@ -78,6 +95,11 @@ const Rider = forwardRef<RiderHandle>(function Rider(_, ref) {
     act: null as Act | null,
     actAt: 0,
     nextAct: 6,
+    panel: 0,
+    hop: -10,
+    stepping: false,
+    scrolled: -10,
+    point: 0,
   });
 
   useEffect(() => {
@@ -105,9 +127,10 @@ const Rider = forwardRef<RiderHandle>(function Rider(_, ref) {
       e: new THREE.Euler(0, 0, 0, "ZYX"),
       deck: new THREE.Vector3(),
       end: new THREE.Vector3(),
+      q: new THREE.Quaternion(),
       agent: {
         tone: 1, expr: "neutral", dz: 0, dy: 0, blink: false, lookYaw: 0, nod: 0, lift: 0,
-        wave: 0, waveLeft: 0, tipPulse: 1, crouch: 0, tuck: 0, spin: 0,
+        wave: 0, waveLeft: 0, point: 0, tipPulse: 1, crouch: 0, tuck: 0, spin: 0,
       } as RobotPose,
     }),
     [],
@@ -122,7 +145,7 @@ const Rider = forwardRef<RiderHandle>(function Rider(_, ref) {
       brace: () => {
         st.current.squashV -= 3;
       },
-      update({ pose: p, spinX, spinY, vel, time, dt, scroll, vw, vh, reduced }) {
+      update({ pose: p, spinX, spinY, vel, time, dt, scroll, vw, vh, reduced, spot }) {
         const g = root.current;
         const b = body.current;
         if (!g || !b) return false;
@@ -130,7 +153,7 @@ const Rider = forwardRef<RiderHandle>(function Rider(_, ref) {
         const a = t.agent;
 
         /* ── Where it stands ── */
-        const jump = Math.abs(Math.sin(((p.rx - p.base) * RAD + spinX) / 2)) * (1 - p.seat);
+        const jump = Math.abs(Math.sin(((p.rx - p.base) * RAD + spinX) / 2)) * (1 - p.seat) * (spot ? 1 - spot.k : 1);
         const rz = p.rz * RAD - vel * 0.1 * p.cruise;
         t.e.set(p.base * RAD, p.ry * RAD + spinY, rz);
         t.deck.set(0, DECK, 0.35).applyEuler(t.e);
@@ -145,6 +168,28 @@ const Rider = forwardRef<RiderHandle>(function Rider(_, ref) {
           p.lean * RAD - vel * 0.17 * p.cruise,
         );
         g.setRotationFromEuler(t.e);
+
+        /* ── Off the board, beside the button on a job panel ── */
+        const step = spot ? easeInOut(spot.k) : 0;
+        const leap = Math.sin(Math.PI * step);
+        if (spot) {
+          t.end.set(spot.x, spot.y, 0);
+          g.position.lerp(t.end, step);
+          g.position.y += leap * spot.height * 1.1;
+          t.q.setFromEuler(t.e.set(0.16, 0.12, 0, "ZYX"));
+          g.quaternion.slerp(t.q, step);
+          if (spot.panel !== s.panel) {
+            s.panel = spot.panel;
+            if (spot.k === 1) s.hop = time;
+          }
+          if (spot.k > 0 && spot.k < 1) s.stepping = true;
+          else if (s.stepping) {
+            s.stepping = false;
+            s.squashV -= 3;
+            s.mood = "happy";
+            s.moodUntil = time + 1.1;
+          }
+        }
 
         /* ── Touchdown: knees bend, keys splash ── */
         let landed = false;
@@ -190,11 +235,11 @@ const Rider = forwardRef<RiderHandle>(function Rider(_, ref) {
         s.squashV += (-s.squash * 210 - s.squashV * 15) * dt;
         s.squash = clamp(s.squash + s.squashV * dt, -0.2, 0.12);
         const q = reduced ? 0 : s.squash;
-        b.scale.setScalar(SIZE);
+        b.scale.setScalar(THREE.MathUtils.lerp(SIZE, spot ? spot.height / TALL : SIZE, step));
 
         /* ── Face ── */
-        const rx = p.x + 0.5;
-        const ry = 0.5 - p.y - 0.1;
+        const rx = THREE.MathUtils.lerp(p.x + 0.5, spot?.sx ?? 0, step);
+        const ry = THREE.MathUtils.lerp(0.4 - p.y, (spot?.sy ?? 0) - 0.05, step);
         const f = 1 - Math.exp(-dt * 5);
         s.lookX += ((reduced ? 0 : clamp((s.px - rx) * 2.4, -1, 1)) - s.lookX) * f;
         s.lookY += ((reduced ? 0 : clamp((s.py - ry) * 2.4, -1, 1)) - s.lookY) * f;
@@ -210,12 +255,29 @@ const Rider = forwardRef<RiderHandle>(function Rider(_, ref) {
 
         // Arms out for balance, higher in the air.
         const speed = Math.min(1, Math.abs(vel)) * p.cruise;
-        const balance = Math.max(jump * 1.5, speed * 0.7);
+        const balance = Math.max(jump * 1.5, speed * 0.7, leap * 1.4);
         const breath = reduced ? 0 : Math.sin(time * 1.7) * 0.03;
         a.crouch = clamp(0.3 + speed * 0.45 - q * 4.5 + breath, 0, 1.15) * (1 - jump * 0.6) * (1 - p.seat * 0.6);
-        a.tuck = reduced ? 0 : jump;
+        a.tuck = reduced ? 0 : Math.max(jump, leap);
         a.wave = balance + Math.sin(time * 7) * 0.18 * speed;
         a.waveLeft = balance - Math.sin(time * 7) * 0.18 * speed;
+
+        /* On the job panels it shows the way to the button for as long as the
+           page is moving, and a moment longer. */
+        if (Math.abs(vel) > 0.02) s.scrolled = time;
+        const show = spot?.k === 1 && time - s.scrolled < 1.6;
+        s.point += ((show ? 1 : 0) - s.point) * (1 - Math.exp(-dt * 9));
+        a.point = s.point;
+        if (s.point > 0.01) {
+          const jab = Math.max(0, Math.sin(time * 7)) * 0.09 * s.point;
+          a.lookYaw = THREE.MathUtils.lerp(a.lookYaw, -LOOK_YAW * 1.7, s.point);
+          a.nod = THREE.MathUtils.lerp(a.nod, 0.1, s.point);
+          if (s.point > 0.5) {
+            a.dz = 1;
+            a.dy = 0;
+          }
+          g.rotateZ((0.07 + jab) * s.point);
+        }
 
         if (!reduced) {
           const hi = time - s.hello;
@@ -224,6 +286,14 @@ const Rider = forwardRef<RiderHandle>(function Rider(_, ref) {
             a.waveLeft += (0.7 + Math.sin(hi * 11) * 0.8) * arc(hi, HELLO_FOR);
             a.lift += arc(hi, 0.42) * 0.55;
             s.nextAct = time + 4;
+          }
+          const hop = time - s.hop;
+          if (hop >= 0 && hop < 0.55) {
+            a.expr = "happy";
+            a.lift += arc(hop, 0.55) * 1.5;
+            a.tuck = arc(hop, 0.55);
+            a.wave += arc(hop, 0.55) * 1.2;
+            a.waveLeft += arc(hop, 0.55) * 1.2;
           }
           const pk = time - s.poke;
           if (pk >= 0 && pk < 0.7) {
@@ -234,7 +304,7 @@ const Rider = forwardRef<RiderHandle>(function Rider(_, ref) {
           }
 
           /* Standing still: small things to do. */
-          const still = jump < 0.02 && speed < 0.06 && time > s.moodUntil && hi > HELLO_FOR;
+          const still = jump < 0.02 && speed < 0.06 && !show && time > s.moodUntil && hi > HELLO_FOR;
           if (!still) {
             s.act = null;
             s.nextAct = Math.max(s.nextAct, time + 2);

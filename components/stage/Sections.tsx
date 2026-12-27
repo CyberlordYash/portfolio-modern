@@ -43,18 +43,23 @@ export function Duties() {
               <img src={`/work/${c.slug}-d.webp`} alt="" loading="eager" decoding="async" />
             </picture>
             <div className="duty__in">
-              <p className="cap">
-                <span className="is-accent">({j.idx})</span> {j.period}
+              <p className="duty__at cap">
+                <span>
+                  <span className="is-accent">({j.idx})</span> {j.company}
+                </span>
+                <span>{j.role}</span>
               </p>
-              <h3 className="tint">{j.company}</h3>
-              <p className="duty__lead">{c.lead}</p>
-              <p className="duty__about">{c.about}</p>
+              <h3>
+                {c.verb} <span className="tint">{c.made}</span>
+              </h3>
+              <p className="duty__lead">{c.behind}</p>
+              <p className="duty__about">{c.focus}</p>
               <ul className="cap">
                 {c.fields.map((f) => (
                   <li key={f}>{f}</li>
                 ))}
               </ul>
-              <Link href={`/work/${c.slug}`} className="duty__open cap" onClick={() => (comeback.y = window.scrollY)} aria-label={`Open my work at ${j.company}`}>
+              <Link href={`/work/${c.slug}`} className="duty__open cap" onClick={() => (comeback.y = window.scrollY)} aria-label={`Open my work on ${c.made}, at ${j.company}`}>
                 Open the work →
               </Link>
             </div>

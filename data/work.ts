@@ -22,7 +22,12 @@ export type Case = {
   slug: string;
   /** Position in JOBS. */
   job: number;
-  /** "I work as …": the first thing the panel and the page say. */
+  /** The homepage panel: "I am building" + the product, then what that means. */
+  verb: "I am building" | "I built";
+  made: string;
+  behind: string;
+  focus: string;
+  /** "I work as …": how the page opens. */
   lead: string;
   about: string;
   fields: string[];
@@ -34,6 +39,10 @@ export const CASES: Case[] = [
   {
     slug: "zanskar",
     job: 0,
+    verb: "I am building",
+    made: "Nubra",
+    behind: "The backend of a trading platform.",
+    focus: "Stocks, derivatives, IPOs and mutual funds. I work on orders, live prices and what happens after a trade.",
     lead: "I work as an analyst software engineer.",
     about: "On the backend of Nubra, a trading platform for stocks, derivatives, IPOs and mutual funds: orders, live prices and what happens after a trade.",
     fields: ["Fintech", "Stock markets", "Low-latency systems"],
@@ -113,10 +122,14 @@ export const CASES: Case[] = [
   {
     slug: "onefinnet",
     job: 1,
+    verb: "I built",
+    made: "Spot & Talent",
+    behind: "The backend of a networking app and an AI hiring platform.",
+    focus: "Faster Go services, an internal chatbot and better monitoring.",
     lead: "I was a software engineering intern.",
-    about: "On the backend of Spot, a professional networking app, and the tools around it: faster Go services, an internal chatbot and better monitoring.",
-    fields: ["Networking app", "Go services", "Internal AI"],
-    product: "Spot, a networking app",
+    about: "On the backend of Spot, a professional networking app, and Talent, an AI hiring platform: faster Go services, an internal chatbot and better monitoring.",
+    fields: ["Networking", "AI hiring", "Go services"],
+    product: "Spot, networking, and Talent, AI hiring",
     sections: [
       {
         id: "throughput",
@@ -167,6 +180,10 @@ export const CASES: Case[] = [
   {
     slug: "modulus",
     job: 2,
+    verb: "I built",
+    made: "Ambill",
+    behind: "The backend of a billing and finance platform.",
+    focus: "Schemas and APIs for billing workflows, and a frontend that loads 30% faster.",
     lead: "I was a software engineering intern.",
     about: "On Ambill, a billing and finance platform: a new backend for its billing workflows and a faster frontend.",
     fields: ["Billing", "Finance automation", "Full stack"],

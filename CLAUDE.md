@@ -27,16 +27,16 @@ This is a **Next.js 14 (App Router)** personal portfolio for Yash Sachan, deploy
 
 - `HeroType` — wordmark that is a live prompt (type a command, press Enter)
 - `Ride` — pinned section where vertical scroll turns a curved 3D wall past the reader (work experience, projects). Letters and panel slices are placed on a cylinder one by one; opacity/overflow/mask only on those leaves, or the 3D flattens
-- `Sections` — Duties (a full-screen panel per job, opening `/work/[slug]`), AI, Tracks, Stack (paper wedge), About, Index (credentials + method)
+- `Sections` — Duties (a full-screen panel per product, "I am building Nubra", opening `/work/[slug]`; the companies themselves are in the Ride), AI, Tracks, Stack (paper wedge), About, Index (credentials + method)
 - `Contact` — zoom-out board and footer
 - `Keyboard3D` — one fixed WebGL canvas: a full-size keyboard ridden like a skateboard. `timeline.ts` turns `[data-scene]` elements into scroll keyframes (`SIZE` scales everything); `keys.ts` is the layout, key-press bus and rider cues (`signal`)
 - `Robot` — the robot itself: moulded shell, glass visor with pixel eyes (`eyeLit` in `components/three/pixelAgent.ts`), limbs solved per frame from a pose
-- `Rider` — decides the robot's pose; jumps when the board flips, stands on the end when it hangs upright
+- `Rider` — decides the robot's pose; jumps when the board flips, stands on the end when it hangs upright, hops off to stand by the button on the job panels and points at it while the page scrolls (`standOf` in `timeline.ts`)
 - `Sea` — still canvas picture behind About (painted once): blue horizon and ridgelines
 - `Thrusters` — nitro jets on the board's left edge
 - `Chrome` — masthead and bottom captions
 - `Sound` / `sfx.ts` — sound effects synthesised in code (no files): scroll ticks and key clicks, nothing else. Kept light on purpose: clicks have no low end, nothing the visitor didn't cause; switch in the masthead, silent until the first click or key press
-- `Logo` — the YS mark: a Y inside an S, one stroke width, one gap, the S shaded as a folded ribbon (`on` picks dark or paper tones); `app/icon.svg` is the same mark with wider gaps for 16px
+- `app/icon.svg` — the YS mark (a Y inside an S), used as the tab icon only; the masthead is text
 
 Older homepage sections (`components/Hero.tsx`, `Experience.tsx`, `Footer.tsx`, `components/three/*` except `pixelAgent`, `voxel`, …) are no longer imported.
 

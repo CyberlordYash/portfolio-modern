@@ -5,11 +5,11 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import Rider, { type RiderHandle } from "./Rider";
+import Rider, { type RiderHandle, type Spot } from "./Rider";
 import Thrusters, { type ThrusterHandle } from "./Thrusters";
 import { BOARD_D, BOARD_W, KEYS, NAV_X, PAD_X, emitModelKey, held, hold, presses, releaseAll, tap, type KeyDef } from "./keys";
 import { sfx } from "./sfx";
-import { POSE_KEYS, buildTimeline, newPose, sample, unitOf, type Frame } from "./timeline";
+import { POSE_KEYS, buildTimeline, newPose, sample, unitOf, standOf, type Frame, type Stand } from "./timeline";
 
 /* ══════════════════════════════════════════════════════════════════
    THE KEYBOARD — one fixed canvas over the page. It rides through every
@@ -48,6 +48,8 @@ const RAD = Math.PI / 180;
 const FOV = 25;
 const CAM_Z = 40;
 const TRICK_FOR = 0.95;
+/** Seconds the rider takes to hop off the board, or back on. */
+const STEP_FOR = 0.62;
 const VIEW_H = 2 * CAM_Z * Math.tan((FOV / 2) * RAD);
 
 /* Every legend on one texture: a cell per key, filled with the cap colour.
@@ -257,6 +259,11 @@ function Board() {
 
   const live = useRef({
     frames: [] as Frame[],
+    stand: null as Stand | null,
+    /** 0 on the board, 1 on the job panels. */
+    off: 0,
+    /** 1 while it ducks, as the next panel slides over. */
+    duck: 0,
     want: newPose(),
     at: newPose(),
     first: true,
@@ -284,6 +291,7 @@ function Board() {
       raf = requestAnimationFrame(() => {
         live.current.reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
         live.current.frames = buildTimeline(document.documentElement.clientWidth, window.innerHeight);
+        live.current.stand = live.current.reduced ? null : standOf(window.innerHeight);
       });
     };
     build();
@@ -454,7 +462,40 @@ function Board() {
     const float = Math.sin(time * 1.1) * 0.05;
     g.position.set(p.x * size.width * world, p.y * VIEW_H + float + pop * VIEW_H * 0.05, 0);
     g.scale.setScalar(scale);
-    g.visible = Math.abs(p.y) < 0.8 && Math.abs(p.x) < 0.85;
+    const seen = Math.abs(p.y) < 0.8 && Math.abs(p.x) < 0.85;
+
+    /* On the job panels the rider steps off and the board leaves alone. The
+       hop runs on its own clock, so stopping mid-scroll never leaves it hanging. */
+    const st = s.stand;
+    const aside = !!st && scroll > st.top - st.vh * 0.55 && scroll < st.end + st.vh * 0.42;
+    s.off = Math.min(1, Math.max(0, s.off + (aside ? dt : -dt) / STEP_FOR));
+    let spot: Spot | null = null;
+    if (st && s.off > 0) {
+      const ride = Math.max(0, st.top - scroll) + Math.min(0, st.end - scroll); // with the panel, before and after it is pinned
+      // Until its panel is up, it peeks over the bottom of the page. Between two
+      // panels it ducks the same way, then rises with the next one's button.
+      const peek = st.vh + st.height * 0.3;
+      const past = Math.max(0, scroll - st.top);
+      const n = Math.min(st.panels - 1, Math.floor(past / st.pitch));
+      // How far the next panel has come up, 0..1; it only starts after a hold.
+      const rest = n < st.panels - 1 ? Math.max(0, (past - n * st.pitch - st.pitch) / st.vh + 1) : 0;
+      s.duck = Math.min(1, Math.max(0, s.duck + (rest > 0.4 ? dt : -dt) / 0.3));
+      const low = rest > 0 ? Math.min(st.y + (1 - rest) * st.vh, peek) : st.y;
+      const y = Math.min(st.y + ride, peek) + (low - st.y) * s.duck * s.duck * (3 - 2 * s.duck);
+      spot = {
+        k: s.off,
+        x: ((st.x - size.width / 2) * world - g.position.x) / scale,
+        y: ((size.height / 2 - y) * world - g.position.y) / scale,
+        height: (st.height * world) / scale,
+        sx: st.x / size.width,
+        sy: y / size.height,
+        panel: rest > 0.97 ? n + 1 : n,
+      };
+    }
+    g.visible = seen || !!spot;
+    sp.visible = seen;
+    if (floor.current) floor.current.visible = seen;
+    if (wall.current) wall.current.visible = seen;
 
     sp.rotation.set(
       p.rx * RAD + s.rx + flip + Math.sin(time * 0.9) * 0.012,
@@ -469,7 +510,7 @@ function Board() {
     if (g.visible) {
       const landed = rider.current?.update({
         pose: p, spinX: s.rx + flip, spinY: s.ry, vel, time, dt, scroll,
-        vw: size.width, vh: size.height, reduced: s.reduced,
+        vw: size.width, vh: size.height, reduced: s.reduced, spot,
       });
       if (landed) s.splash = time;
       const inAir = Math.abs(Math.sin(((p.rx - p.base) * RAD + s.rx + flip) / 2));

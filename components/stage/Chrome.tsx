@@ -4,7 +4,6 @@ import Link from "next/link";
 import React, { useEffect, useRef, useState } from "react";
 import { EMAIL, LINKS } from "@/data/portfolio";
 import { lockScroll, scrollToTarget } from "@/lib/smooth-scroll";
-import { Logo } from "./Logo";
 import { SoundSwitch } from "./Sound";
 import { useScrollFrame } from "./useScrollFrame";
 
@@ -54,7 +53,6 @@ export function Masthead({ ghost = false, away = false }: { ghost?: boolean; /**
     <Tag className={`mast ${ghost ? "mast--ghost" : ""}`} aria-hidden={ghost || undefined}>
       <div className="grid4 mast__row">
         <Anchor href={at("home")} tabIndex={tab} onClick={to("home")} className="mast__id">
-          <Logo className="mast__logo" on={ghost ? "paper" : "dark"} />
           <span>
             <b>Yash Sachan</b>
             Software engineer
