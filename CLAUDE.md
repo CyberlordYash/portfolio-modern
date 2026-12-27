@@ -71,6 +71,8 @@ Homepage copy (jobs, stack, AI tracks, certificates, facts, links) lives in `dat
 
 `components/ui/` contains Aceternity UI / custom animated primitives (3D cards, moving borders, spotlight, sparkles, globe, etc.). These are self-contained and use `framer-motion` for animations.
 
+`Liquid.tsx` is the surface of every solid button: put it around the label, inside the `<a>`/`<button>`. One shared WebGL canvas paints the dark royal-blue metal; corners stay sharp.
+
 `utils/cn.ts` is the standard `clsx` + `tailwind-merge` utility used across all components.
 
 ### Environment Variables

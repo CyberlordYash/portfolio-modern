@@ -8,7 +8,7 @@ export const FIELD =
   "w-full border-0 border-b border-rule bg-transparent px-0 py-3 text-ink outline-none transition-colors placeholder:text-ink3 focus:border-ink";
 
 export const SOLID =
-  "inline-flex items-center justify-center gap-2 bg-mark px-6 py-3 font-mono text-[0.75rem] uppercase tracking-[0.02em] text-paper transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40";
+  "font-mono text-[0.75rem] uppercase tracking-[0.02em] disabled:cursor-not-allowed";
 
 const PAGES = [
   { label: "Work", href: "/#work" },

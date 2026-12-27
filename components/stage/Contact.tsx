@@ -6,6 +6,7 @@ import Link from "next/link";
 import { EMAIL, LINKS, PHASES } from "@/data/portfolio";
 import { go } from "./Chrome";
 import { useScrollFrame, useStill } from "./useScrollFrame";
+import Liquid from "@/components/ui/Liquid";
 
 /* ══════════════════════════════════════════════════════════════════
    (10) CONTACT — the page zooms out of its own last section and turns
@@ -199,7 +200,7 @@ export default function Contact() {
                 throughput, or systems that have outgrown their original design.
               </p>
               <a className="btn cap" href={`mailto:${EMAIL}`}>
-                Get in touch →
+                <Liquid>Get in touch →</Liquid>
               </a>
               <button type="button" className="cap contact__copy" onClick={copy} aria-live="polite">
                 {copied ? "Copied ✓" : EMAIL}

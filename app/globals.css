@@ -2245,3 +2245,29 @@ a.ptile--accent:hover {
 @media (prefers-reduced-motion: reduce) {
   .horizon i { display: none; }
 }
+
+/* ── Solid buttons (components/ui/Liquid.tsx) ── */
+.liquid {
+  position: relative;
+  z-index: 0;
+  display: inline-block;
+  padding: 13px 22px;
+  color: #fff;
+  text-shadow: 0 0 6px rgb(2 5 40 / 0.55);
+  /* What shows until the canvas has painted, or without WebGL. */
+  background: linear-gradient(180deg, #2c41f0, #1424b8 45%, #0a1470);
+  transition: scale 0.2s ease-out;
+}
+.liquid[data-live] { background: none; }
+.liquid > canvas {
+  position: absolute;
+  z-index: -1;
+  left: -14px;
+  top: -14px;
+  width: calc(100% + 28px);
+  height: calc(100% + 28px);
+  max-width: none;
+  pointer-events: none;
+}
+:is(a, button):active > .liquid { scale: 0.97; }
+button:disabled > .liquid { opacity: 0.4; }

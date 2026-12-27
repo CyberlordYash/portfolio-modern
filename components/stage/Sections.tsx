@@ -20,6 +20,7 @@ import {
 import { CASES } from "@/data/work";
 import TerminalSnake from "@/app/TerminalSnake";
 import { Masthead } from "./Chrome";
+import Liquid from "@/components/ui/Liquid";
 import Sea from "./Sea";
 import { comeback } from "./comeback";
 import { useScrollFrame, useStill } from "./useScrollFrame";
@@ -60,7 +61,7 @@ export function Duties() {
                 ))}
               </ul>
               <Link href={`/work/${c.slug}`} className="duty__open cap" onClick={() => (comeback.y = window.scrollY)} aria-label={`Open my work on ${c.made}, at ${j.company}`}>
-                Open the work →
+                <Liquid>Open the work →</Liquid>
               </Link>
             </div>
           </article>

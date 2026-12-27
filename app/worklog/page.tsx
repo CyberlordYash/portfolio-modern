@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { Mask, Rise } from "@/components/ui/Reveal";
 import { ErrorLine, FIELD, PageFoot, SOLID, TopBar } from "@/components/ui/Folio";
+import Liquid from "@/components/ui/Liquid";
 import WorkJournal from "@/components/WorkJournal";
 
 export default function WorklogPage() {
@@ -129,7 +130,7 @@ export default function WorklogPage() {
                   disabled={isSubmitting || !password.trim()}
                   className={`${SOLID} mt-6 w-full`}
                 >
-                  {isSubmitting ? "Checking…" : "Unlock ↗"}
+                  <Liquid className="w-full">{isSubmitting ? "Checking…" : "Unlock ↗"}</Liquid>
                 </button>
               </form>
             </Rise>

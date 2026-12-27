@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { EASE, Rise } from "@/components/ui/Reveal";
 import { ErrorLine, FIELD, PageFoot, PageHead, SOLID, TopBar } from "@/components/ui/Folio";
+import Liquid from "@/components/ui/Liquid";
 import type { GymEntry } from "@/lib/gym-store";
 
 type GymChecklist = Omit<GymEntry, "updatedAt">;
@@ -325,7 +326,7 @@ export default function GymPage() {
                     disabled={isSubmitting || !password.trim()}
                     className={`${SOLID} mt-6`}
                   >
-                    {isSubmitting ? "Checking…" : "Unlock ↗"}
+                    <Liquid>{isSubmitting ? "Checking…" : "Unlock ↗"}</Liquid>
                   </button>
                 </div>
               </div>
@@ -475,7 +476,7 @@ export default function GymPage() {
                     disabled={isSubmitting}
                     className={`${SOLID} mt-8 w-full`}
                   >
-                    {isSubmitting ? "Saving…" : "Save entry ↗"}
+                    <Liquid className="w-full">{isSubmitting ? "Saving…" : "Save entry ↗"}</Liquid>
                   </button>
                 )}
               </div>

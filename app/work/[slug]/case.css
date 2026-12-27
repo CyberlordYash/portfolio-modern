@@ -18,8 +18,7 @@
 .case__index { display: grid; width: 100%; padding-top: 14px; border-top: 1px solid var(--rule); font-family: var(--font-mono), monospace; font-size: 12px; line-height: 18px; text-transform: uppercase; color: var(--ink-3); }
 .case__index a { padding: 3px 0; }
 .case__index a:hover, .case__index a[aria-current] { color: var(--ink); }
-.case__btn { padding: 11px 18px; background: var(--solid); color: #fff !important; }
-.case__btn:hover { background: #3148ff; }
+.case__btn { display: inline-block; }
 
 .case__list { grid-column: 2 / 5; display: grid; gap: 20vh; }
 .case__list > section { scroll-margin-top: 130px; }

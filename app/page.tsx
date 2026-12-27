@@ -100,7 +100,7 @@ export default function Home() {
       <Ride
         id="projects"
         scene="projects"
-        title="My projects"
+        title="Built for timepass"
         label
         stops={projectStops}
         end={

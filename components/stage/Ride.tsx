@@ -5,6 +5,7 @@ import { useScrollFrame, useStill } from "./useScrollFrame";
 import { scrollToTarget } from "@/lib/smooth-scroll";
 import { typeOut } from "./keys";
 import { ENTER, REST } from "./timeline";
+import Liquid from "@/components/ui/Liquid";
 
 /* ══════════════════════════════════════════════════════════════════
    RIDE — vertical scroll becomes a sideways drive past each stop
@@ -273,7 +274,7 @@ export default function Ride({
                     <a {...link} onFocus={(e) => e.currentTarget.matches(":focus-visible") && onFocus(i)()} className="panel3" aria-label={`${s.name}: ${s.cta}`}>
                       {inner}
                       <span className="panel3__cta cap" data-leaf={LIFT + 0.006}>
-                        <span>{s.cta}</span>
+                        <Liquid>{s.cta}</Liquid>
                       </span>
                     </a>
                   ) : (
