@@ -60,7 +60,7 @@ export default function Hearts() {
         });
       }
       popped++;
-      sfx.sparkle();
+      sfx.pop();
     };
 
     const frame = (ms: number) => {

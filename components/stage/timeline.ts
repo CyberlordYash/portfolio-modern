@@ -124,10 +124,9 @@ export function buildTimeline(vw: number, vh: number): Frame[] {
   const duties = scene("duties");
   if (duties) {
     const off: Partial<Pose> = { y: -0.85, s: 0.7, rx: 60 };
-    const a: Partial<Pose> = small ? off : { x: -0.145, y: -0.24, s: 0.185, rx: 58, rz: 22, floor: 0.6 };
-    const b: Partial<Pose> = small ? off : { x: -0.145, y: -0.2, s: 0.185, rx: 66, rz: -20, floor: 0.6 };
-    add(duties.top - vh * 0.52, a);
-    add(duties.end + (small ? 0 : vh * 0.25), b);
+    // Full-screen pictures: the board waits below.
+    add(duties.top - vh * 0.3, off);
+    add(duties.end, off);
   }
 
   ride("projects", (i) => i % 2 === 0);

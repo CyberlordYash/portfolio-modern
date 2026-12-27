@@ -4,6 +4,7 @@ import type { IconType } from "react-icons";
 import { SiAnsible, SiCplusplus, SiGo, SiRust, SiTerraform } from "react-icons/si";
 import React, { useRef, useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import {
   AI_TOOLS,
   AI_TRACKS,
@@ -16,110 +17,50 @@ import {
   PHASES,
   RECOGNITION,
 } from "@/data/portfolio";
+import { CASES } from "@/data/work";
 import TerminalSnake from "@/app/TerminalSnake";
 import { Masthead } from "./Chrome";
 import Sea from "./Sea";
+import { comeback } from "./comeback";
 import { useScrollFrame, useStill } from "./useScrollFrame";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 
 /* ══ (03) On the job ═══════════════════════════════════════════════
-   The role stays pinned on the left while its work scrolls past on the
-   right, each line lighting up word by word as it's reached. */
+   One full-screen panel per job over a wall of the product's own screens.
+   Each slides over the last, and opens that job's page. */
 export function Duties() {
-  const root = useRef<HTMLElement>(null);
-  const [active, setActive] = useState(0);
-  const rows = useRef<{ el: HTMLElement; top: number; h: number; job: number; words: HTMLElement[]; lit: number }[]>([]);
-
-  useScrollFrame(
-    (scroll) => {
-      const vh = window.innerHeight;
-      let job = 0;
-      for (const r of rows.current) {
-        const y = r.top - scroll;
-        if (y < vh * 0.62) job = r.job;
-        const lit = Math.round(clamp01((vh * 0.84 - y) / (vh * 0.3 + r.h * 0.5)) * r.words.length);
-        if (lit === r.lit) continue;
-        r.words.forEach((w, i) => (w.style.opacity = i < lit ? "1" : ""));
-        r.lit = lit;
-      }
-      setActive(job);
-    },
-    () => {
-      if (!root.current) return;
-      rows.current = Array.from(root.current.querySelectorAll<HTMLElement>("[data-duty]")).map((el) => ({
-        el,
-        top: el.getBoundingClientRect().top + window.scrollY,
-        h: el.offsetHeight,
-        job: Number(el.dataset.duty),
-        words: Array.from(el.querySelectorAll<HTMLElement>("[data-w]")),
-        lit: -1,
-      }));
-    },
-  );
-
   return (
-    <section ref={root} id="duties" data-scene="duties" className="duties grid4">
-      <aside className="duties__side">
-        <p className="cap sec">
-          <i className="dot" /> On the job · {pad(JOBS.length)} roles
-        </p>
-        <div className="duties__card">
-          {JOBS.map((j, i) => (
-            <div key={j.idx} className="jobcard" style={{ "--tint": j.tint } as React.CSSProperties} data-on={i === active || undefined} aria-hidden={i !== active}>
-              <span className="jobcard__logo">
-                <Image src={j.logo} alt="" fill sizes="96px" loading="eager" />
-              </span>
-              <div>
-                <p className="jobcard__name tint">{j.company}</p>
-                <p className="cap">{j.role}</p>
-                <p className="cap cap--dim">
-                  {j.period}
-                  <br />
-                  {j.location}
-                </p>
-                {j.link && (
-                  <a className="pill cap" href={j.link.href} target="_blank" rel="noopener noreferrer" tabIndex={i === active ? 0 : -1}>
-                    {j.link.label} ↗
-                  </a>
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
-      </aside>
-
-      <div className="duties__list">
-        {JOBS.map((j, ji) => (
-          <div key={j.idx} id={`job-${j.idx}`} className="duties__job" style={{ "--tint": j.tint } as React.CSSProperties}>
-            <header>
+    <section id="duties" data-scene="duties" className="duties" aria-label="On the job">
+      {CASES.map((c) => {
+        const j = JOBS[c.job];
+        return (
+          <article key={c.slug} id={`job-${j.idx}`} className="duty" style={{ "--tint": j.tint } as React.CSSProperties}>
+            <picture>
+              <source media="(max-width: 899px)" srcSet={`/work/${c.slug}-m.webp`} />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={`/work/${c.slug}-d.webp`} alt="" loading="eager" decoding="async" />
+            </picture>
+            <div className="duty__in">
+              <p className="cap">
+                <span className="is-accent">({j.idx})</span> {j.period}
+              </p>
               <h3 className="tint">{j.company}</h3>
-              <p>{j.summary}</p>
-            </header>
-            <ol>
-              {j.bullets.map((b, bi) => (
-                <li key={b} data-duty={ji}>
-                  <p className="cap duties__no">
-                    <span className="is-accent">
-                      {pad(bi + 1)} / {pad(j.bullets.length)}
-                    </span>
-                    <i />
-                  </p>
-                  <p className="duties__text">
-                    {b.split(" ").map((w, i) => (
-                      <React.Fragment key={i}>
-                        <span data-w>{w}</span>{" "}
-                      </React.Fragment>
-                    ))}
-                  </p>
-                </li>
-              ))}
-            </ol>
-            <p className="cap cap--dim duties__tech">{j.tech.join(" · ")}</p>
-          </div>
-        ))}
-      </div>
+              <p className="duty__lead">{c.lead}</p>
+              <p className="duty__about">{c.about}</p>
+              <ul className="cap">
+                {c.fields.map((f) => (
+                  <li key={f}>{f}</li>
+                ))}
+              </ul>
+              <Link href={`/work/${c.slug}`} className="duty__open cap" onClick={() => (comeback.y = window.scrollY)} aria-label={`Open my work at ${j.company}`}>
+                Open the work →
+              </Link>
+            </div>
+          </article>
+        );
+      })}
     </section>
   );
 }

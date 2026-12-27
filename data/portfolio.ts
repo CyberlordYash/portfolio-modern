@@ -64,7 +64,7 @@ export const JOBS: Job[] = [
       "Engineered core Nubra modules — order management, portfolio tracking, real-time market feeds, plus eDIS, Early Pay-in and Pledge settlement flows.",
     ],
     link: { label: "nubra.io", href: "https://nubra.io" },
-    tech: ["Golang", "NATS JetStream", "Kafka", "PostgreSQL", "Redis", "Python", "OpenTelemetry"],
+    tech: ["Golang", "NATS JetStream", "Kafka", "PostgreSQL", "Redis", "Kubernetes", "Python", "OpenTelemetry"],
     app: {
       img: "/work/nubra.webp",
       href: "https://play.google.com/store/apps/details?id=com.zanskar.nubra&hl=en_IN",
@@ -115,7 +115,7 @@ export const JOBS: Job[] = [
       "Built typed, responsive UI with TypeScript and Tailwind CSS across the billing dashboard.",
     ],
     link: { label: "ambill.ai", href: "https://www.ambill.ai/" },
-    tech: ["Next.js", "React", "TypeScript", "Tailwind CSS", "FeatherJS", "PostgreSQL", "GCP"],
+    tech: ["Next.js", "React", "TypeScript", "Tailwind CSS", "FeathersJS", "PostgreSQL", "GCP"],
     app: {
       img: "/work/ambill-app.webp",
       href: "https://www.ambill.ai/",

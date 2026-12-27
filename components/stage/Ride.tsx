@@ -46,12 +46,15 @@ export default function Ride({
   id,
   scene,
   title,
+  label,
   stops,
   end,
 }: {
   id: string;
   scene: string;
   title: string;
+  /** Shows the title, small, above the wall for as long as it turns. */
+  label?: boolean;
   stops: Stop[];
   end: React.ReactNode;
 }) {
@@ -223,8 +226,9 @@ export default function Ride({
       className={`ride ${still ? "ride--still" : ""}`}
       style={still ? undefined : { height: `${100 + n * 78}vh` }}
     >
-      <h2 className="sr-only">{title}</h2>
+      {!label && <h2 className="sr-only">{title}</h2>}
       <div ref={stage} className="ride__stage">
+        {label && <h2 className="ride__label">{title}</h2>}
         <div ref={track} className="ride__track">
           {stops.map((s, i) => {
             const link = s.href ? { href: s.href, target: "_blank", rel: "noopener noreferrer" } : null;

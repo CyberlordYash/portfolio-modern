@@ -28,13 +28,9 @@ const Mini = {
     </div>
   ),
   duties: (
-    <div className="mini mini--split">
-      <span className="mini__card" />
-      <span className="mini__lines">
-        {[1, 0.5, 0.25].map((o) => (
-          <i key={o} style={{ opacity: o }} />
-        ))}
-      </span>
+    <div className="mini mini--mid">
+      <Image src="/work/zanskar-d.webp" alt="" fill unoptimized style={{ objectFit: "cover", objectPosition: "100% 40%" }} />
+      <b style={{ fontSize: "2em", position: "relative" }}>Open the work</b>
     </div>
   ),
   projects: (

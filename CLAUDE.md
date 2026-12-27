@@ -27,7 +27,7 @@ This is a **Next.js 14 (App Router)** personal portfolio for Yash Sachan, deploy
 
 - `HeroType` — wordmark that is a live prompt (type a command, press Enter)
 - `Ride` — pinned section where vertical scroll turns a curved 3D wall past the reader (work experience, projects). Letters and panel slices are placed on a cylinder one by one; opacity/overflow/mask only on those leaves, or the 3D flattens
-- `Sections` — Duties, AI, Tracks, Stack (paper wedge), About, Index (credentials + method)
+- `Sections` — Duties (a full-screen panel per job, opening `/work/[slug]`), AI, Tracks, Stack (paper wedge), About, Index (credentials + method)
 - `Contact` — zoom-out board and footer
 - `Keyboard3D` — one fixed WebGL canvas: a full-size keyboard ridden like a skateboard. `timeline.ts` turns `[data-scene]` elements into scroll keyframes (`SIZE` scales everything); `keys.ts` is the layout, key-press bus and rider cues (`signal`)
 - `Robot` — the robot itself: moulded shell, glass visor with pixel eyes (`eyeLit` in `components/three/pixelAgent.ts`), limbs solved per frame from a pose
@@ -35,13 +35,14 @@ This is a **Next.js 14 (App Router)** personal portfolio for Yash Sachan, deploy
 - `Sea` — still canvas picture behind About (painted once): blue horizon and ridgelines
 - `Thrusters` — nitro jets on the board's left edge
 - `Chrome` — masthead and bottom captions
-- `Sound` / `sfx.ts` — sound effects synthesised in code (no files): scroll ticks, key clicks, a glass note per section. Kept light on purpose: no low end, nothing the visitor didn't cause; switch in the masthead, silent until the first click or key press
+- `Sound` / `sfx.ts` — sound effects synthesised in code (no files): scroll ticks and key clicks, nothing else. Kept light on purpose: clicks have no low end, nothing the visitor didn't cause; switch in the masthead, silent until the first click or key press
 - `Logo` — the YS mark: a Y inside an S, one stroke width, one gap, the S shaded as a folded ribbon (`on` picks dark or paper tones); `app/icon.svg` is the same mark with wider gaps for 16px
 
 Older homepage sections (`components/Hero.tsx`, `Experience.tsx`, `Footer.tsx`, `components/three/*` except `pixelAgent`, `voxel`, …) are no longer imported.
 
 Sub-pages:
 
+- `/work/[slug]` — what was built at each job (copy in `data/work.ts`, diagrams in `components/case/Figures.tsx`)
 - `/blogs` — public blog feed with admin-gated write/delete
 - `/worklog` — private work journal (password-protected)
 - `/gym` — gym tracking (password-protected)

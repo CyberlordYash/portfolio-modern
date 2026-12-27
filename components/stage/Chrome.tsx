@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import React, { useEffect, useRef, useState } from "react";
 import { EMAIL, LINKS } from "@/data/portfolio";
 import { lockScroll, scrollToTarget } from "@/lib/smooth-scroll";
@@ -28,7 +29,7 @@ export const go = (id: string) => (e?: React.MouseEvent) => {
 /* `ghost` is the paper-coloured copy that lives inside the wedge section
    and is clipped by it, which is how the masthead changes colour along
    the diagonal. It's hidden from assistive tech and the tab order. */
-export function Masthead({ ghost = false }: { ghost?: boolean }) {
+export function Masthead({ ghost = false, away = false }: { ghost?: boolean; /** Not on the homepage: links lead back to it. */ away?: boolean }) {
   const [open, setOpen] = useState(false);
   const tab = ghost ? -1 : undefined;
 
@@ -46,16 +47,19 @@ export function Masthead({ ghost = false }: { ghost?: boolean }) {
   }, [open]);
 
   const Tag = ghost ? "div" : "header";
+  const Anchor = away ? Link : "a";
+  const at = (id: string) => (away ? (id === "home" ? "/" : `/#${id}`) : `#${id}`);
+  const to = (id: string) => (away ? undefined : go(id));
   return (
     <Tag className={`mast ${ghost ? "mast--ghost" : ""}`} aria-hidden={ghost || undefined}>
       <div className="grid4 mast__row">
-        <a href="#home" tabIndex={tab} onClick={go("home")} className="mast__id">
+        <Anchor href={at("home")} tabIndex={tab} onClick={to("home")} className="mast__id">
           <Logo className="mast__logo" on={ghost ? "paper" : "dark"} />
           <span>
             <b>Yash Sachan</b>
             Software engineer
           </span>
-        </a>
+        </Anchor>
 
         <div className="mast__mid">
           <p>
@@ -67,9 +71,9 @@ export function Masthead({ ghost = false }: { ghost?: boolean }) {
             <ul>
               {NAV.map((n) => (
                 <li key={n.id}>
-                  <a href={`#${n.id}`} tabIndex={tab} onClick={go(n.id)}>
+                  <Anchor href={at(n.id)} tabIndex={tab} onClick={to(n.id)}>
                     {n.label}
-                  </a>
+                  </Anchor>
                 </li>
               ))}
             </ul>
@@ -114,18 +118,19 @@ export function Masthead({ ghost = false }: { ghost?: boolean }) {
           <ul>
             {NAV.map((n, i) => (
               <li key={n.id} style={{ animationDelay: `${i * 45}ms` }}>
-                <a
-                  href={`#${n.id}`}
+                <Anchor
+                  href={at(n.id)}
                   onClick={(e) => {
-                    e.preventDefault();
                     setOpen(false);
+                    if (away) return;
+                    e.preventDefault();
                     // After the lock is released, or Lenis ignores the call.
                     setTimeout(go(n.id), 30);
                   }}
                 >
                   <span className="cap is-accent">0{i + 1}</span>
                   {n.label}
-                </a>
+                </Anchor>
               </li>
             ))}
           </ul>

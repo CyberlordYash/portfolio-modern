@@ -66,6 +66,8 @@ export default function SmoothScroll({
         syncTouch: false,
         // Plain `<a href="#id">` links get the same eased glide.
         anchors: { duration: 1.5 },
+        // A new page starts still, at its top.
+        stopInertiaOnNavigate: true,
       }}
     >
       {children}

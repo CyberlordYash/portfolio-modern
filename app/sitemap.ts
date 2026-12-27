@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { CASES } from "@/data/work";
 
 /* ══════════════════════════════════════════════════════════════════
    SITEMAP
@@ -28,6 +29,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: "weekly",
       priority: 1,
     },
+    ...CASES.map(({ slug }) => ({
+      url: `${BASE_URL}/work/${slug}`,
+      lastModified: new Date(),
+      changeFrequency: "monthly" as const,
+      priority: 0.9,
+    })),
     {
       url: `${BASE_URL}/blogs`,
       lastModified: new Date(),

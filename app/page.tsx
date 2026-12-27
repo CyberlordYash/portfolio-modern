@@ -11,7 +11,9 @@ import HeroType from "@/components/stage/HeroType";
 import Ride, { type Stop } from "@/components/stage/Ride";
 import { AI, About, Duties, Index, Stack, Tracks } from "@/components/stage/Sections";
 import Contact from "@/components/stage/Contact";
+import { comeback } from "@/components/stage/comeback";
 import { useLoaderDone } from "@/lib/loader-ready";
+import { scrollToTarget } from "@/lib/smooth-scroll";
 
 const Keyboard3D = dynamic(() => import("@/components/stage/Keyboard3D"), { ssr: false });
 
@@ -56,6 +58,14 @@ export default function Home() {
     setGl(!!(c.getContext("webgl2") || c.getContext("webgl")));
   }, []);
 
+  useEffect(() => {
+    if (!comeback.back) return;
+    comeback.back = false;
+    // Once the new page has been laid out.
+    const raf = requestAnimationFrame(() => scrollToTarget(comeback.y, { immediate: true }));
+    return () => cancelAnimationFrame(raf);
+  }, []);
+
   return (
     <div className="stage" data-tone="dark">
       <div className="ground" aria-hidden />
@@ -90,7 +100,8 @@ export default function Home() {
       <Ride
         id="projects"
         scene="projects"
-        title="Projects"
+        title="My projects"
+        label
         stops={projectStops}
         end={
           <div className="outro" data-leaf={0} data-ride={projectStops.length}>
