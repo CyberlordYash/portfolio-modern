@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import "./stage.css";
 import { JOBS, LINKS, PROJECT_SHORT } from "@/data/portfolio";
 import { projects } from "@/data";
+import { Sound } from "@/components/stage/Sound";
 import { Masthead, Strip } from "@/components/stage/Chrome";
 import HeroType from "@/components/stage/HeroType";
 import Ride, { type Stop } from "@/components/stage/Ride";
@@ -59,6 +60,7 @@ export default function Home() {
     <div className="stage" data-tone="dark">
       <div className="ground" aria-hidden />
       <Masthead />
+      <Sound />
       <Strip until="about" />
       {gl && (
         <div className="kbd-layer" data-on={ready || undefined}>

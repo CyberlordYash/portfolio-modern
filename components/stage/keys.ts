@@ -1,6 +1,8 @@
 /* The keyboard's layout, and a small bus so any section can press its
    keys (and hear about keys clicked on the 3D model). */
 
+import { sfx } from "./sfx";
+
 export type KeyDef = {
   id: string;
   label: string;
@@ -109,10 +111,14 @@ const CODES: Record<string, string> = {
 /** Key id for a character or a KeyboardEvent.key. */
 export const idOf = (key: string) => CODES[key] ?? key.toUpperCase();
 
-export function hold(key: string, down: boolean) {
+/** `heard`: a visitor's own finger, not the page typing by itself. */
+export function hold(key: string, down: boolean, heard = false) {
   const i = INDEX.get(idOf(key));
   if (i === undefined) return;
-  if (down && !held[i]) presses.count++;
+  if (down && !held[i]) {
+    presses.count++;
+    if (heard) sfx.key(KEYS[i].w);
+  }
   held[i] = down ? 1 : 0;
 }
 

@@ -8,6 +8,7 @@ import { toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.j
 import Rider, { type RiderHandle } from "./Rider";
 import Thrusters, { type ThrusterHandle } from "./Thrusters";
 import { BOARD_D, BOARD_W, KEYS, NAV_X, PAD_X, emitModelKey, held, hold, presses, releaseAll, tap, type KeyDef } from "./keys";
+import { sfx } from "./sfx";
 import { POSE_KEYS, buildTimeline, newPose, sample, unitOf, type Frame } from "./timeline";
 
 /* ══════════════════════════════════════════════════════════════════
@@ -324,7 +325,7 @@ function Board() {
       if (e.pointerType === "mouse") {
         e.preventDefault();
         document.body.style.userSelect = "none";
-        if (hit.key) hold(hit.key, true);
+        if (hit.key) hold(hit.key, true, true);
       }
     };
     const move = (e: PointerEvent) => {
@@ -342,7 +343,7 @@ function Board() {
       s.vy = dx * 0.55;
       s.vx = dy * 0.55;
     };
-    const up = () => {
+    const up = (e: PointerEvent) => {
       const d = live.current.drag;
       live.current.drag = null;
       document.body.style.userSelect = "";
@@ -351,6 +352,7 @@ function Board() {
       if (d.key) {
         hold(d.key, false);
         if (d.moved < 6) {
+          if (e.pointerType !== "mouse") sfx.key();
           tap(d.key);
           emitModelKey(d.key);
         }
@@ -363,7 +365,7 @@ function Board() {
       document.body.style.userSelect = "";
     };
 
-    const key = (on: boolean) => (e: KeyboardEvent) => hold(e.key, on);
+    const key = (on: boolean) => (e: KeyboardEvent) => hold(e.key, on, true);
     const kd = key(true);
     const ku = key(false);
 

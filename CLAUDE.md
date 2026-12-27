@@ -35,6 +35,7 @@ This is a **Next.js 14 (App Router)** personal portfolio for Yash Sachan, deploy
 - `Sea` — still canvas picture behind About (painted once): blue horizon and ridgelines
 - `Thrusters` — nitro jets on the board's left edge
 - `Chrome` — masthead and bottom captions
+- `Sound` / `sfx.ts` — sound effects synthesised in code (no files): scroll ticks, key clicks, a glass note per section. Kept light on purpose: no low end, nothing the visitor didn't cause; switch in the masthead, silent until the first click or key press
 - `Logo` — the YS mark: a Y inside an S, one stroke width, one gap, the S shaded as a folded ribbon (`on` picks dark or paper tones); `app/icon.svg` is the same mark with wider gaps for 16px
 
 Older homepage sections (`components/Hero.tsx`, `Experience.tsx`, `Footer.tsx`, `components/three/*` except `pixelAgent`, `voxel`, …) are no longer imported.

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
+import { sfx } from "./sfx";
 
 /* Strings of red pixel hearts going off like firecrackers over the hero.
    One canvas, alive only while it is mounted. */
@@ -59,6 +60,7 @@ export default function Hearts() {
         });
       }
       popped++;
+      sfx.sparkle();
     };
 
     const frame = (ms: number) => {

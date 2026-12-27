@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { EMAIL, LINKS } from "@/data/portfolio";
 import { lockScroll, scrollToTarget } from "@/lib/smooth-scroll";
 import { Logo } from "./Logo";
+import { SoundSwitch } from "./Sound";
 import { useScrollFrame } from "./useScrollFrame";
 
 /* The fixed frame around the page: a four-column masthead and a line of
@@ -78,6 +79,7 @@ export function Masthead({ ghost = false }: { ghost?: boolean }) {
         <div className="mast__now">
           <b>Now at Zanskar Securities</b>
           <span>Go, C++, Rust</span>
+          <SoundSwitch tabIndex={tab} />
         </div>
 
         <div className="mast__cta">
@@ -97,7 +99,11 @@ export function Masthead({ ghost = false }: { ghost?: boolean }) {
           tabIndex={tab}
           className="mast__menu"
           aria-expanded={open}
-          onClick={() => setOpen((o) => !o)}
+          onClick={() => {
+            // The paper copy has no menu of its own.
+            if (ghost) document.querySelector<HTMLElement>("header .mast__menu")?.click();
+            else setOpen((o) => !o);
+          }}
         >
           {open ? "Close" : "Menu"}
         </button>

@@ -88,7 +88,13 @@
 .mast--ghost a.is-main { color: var(--solid); } /* light blue would vanish on paper */
 .mast a.is-main:hover { text-decoration: underline; text-underline-offset: 3px; }
 .mast__menu { display: none; text-transform: uppercase; color: var(--ink); }
+.snd { display: flex; align-items: center; gap: 8px; text-transform: uppercase; white-space: nowrap; color: var(--ink-3); }
+.snd svg { flex: none; width: 11px; height: 10px; fill: currentColor; }
+.snd[aria-pressed="true"] svg { fill: var(--mark); }
+.snd:hover { color: var(--mark); }
 
+/* An open menu covers the paper section too. */
+:root[data-menu] .stack { z-index: 20; }
 .menu {
   position: fixed;
   inset: 0;
@@ -438,15 +444,21 @@ a.panel3:hover .panel3__cta > span, a.panel3:focus-visible .panel3__cta > span {
 
 /* ══ Small screens ════════════════════════════════════════════════ */
 @media (max-width: 1199px) {
-  .mast__now { display: none; }
-  .mast__mid { grid-column: 2 / 4; }
+  /* Only the sound switch stays, as a third line under the name. */
+  .mast__now { grid-area: 1 / 1; padding-top: 36px; }
+  .mast__now > :not(.snd) { display: none; }
+  .mast__id { grid-area: 1 / 1; }
+  .mast__mid { grid-area: 1 / 2 / auto / 4; }
+  .mast__cta { grid-area: 1 / 4; }
 }
 @media (max-width: 899px) {
   .stage { --g: 18px; --wedge: 28vw; }
   .grid4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .mast { padding: 18px 0 30px; }
+  .mast { padding: 18px 0 36px; }
   .mast__mid, .mast__cta { display: none; }
-  .mast__menu { display: block; justify-self: end; align-self: start; padding: 10px; margin: -10px; }
+  .mast__now { grid-area: 1 / 2; justify-self: end; padding: 0; margin-right: 58px; }
+  .snd { padding: 10px 6px; margin: -10px 0; }
+  .mast__menu { grid-area: 1 / 2; display: block; justify-self: end; align-self: start; padding: 10px; margin: -10px; }
   .strip__threads { display: none; }
   .strip__end { grid-column: -2 / -1; }
 

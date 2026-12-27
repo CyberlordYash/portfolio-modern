@@ -7,6 +7,7 @@ import { useLoaderDone } from "@/lib/loader-ready";
 import { scrollToTarget } from "@/lib/smooth-scroll";
 import Hearts from "./Hearts";
 import { onModelKey, signal, tap } from "./keys";
+import { sfx } from "./sfx";
 
 /* ══════════════════════════════════════════════════════════════════
    HERO — a wordmark you can type into
@@ -101,10 +102,12 @@ export default function HeroType() {
       if (!to) {
         setNote(`${cmd}: command not found`);
         signal("surprised");
+        sfx.no();
         return;
       }
       setNote(`→ ${cmd}`);
       signal("happy");
+      sfx.yes();
       if (to.startsWith("#")) scrollToTarget(to);
       else if (to.startsWith("mailto:")) window.location.href = to;
       else window.open(to, "_blank", "noopener,noreferrer");
