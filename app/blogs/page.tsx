@@ -4,7 +4,6 @@ import { FormEvent, useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { EASE, Rise } from "@/components/ui/Reveal";
 import { ErrorLine, FIELD, PageFoot, PageHead, SOLID, TopBar } from "@/components/ui/Folio";
-import Liquid from "@/components/ui/Liquid";
 import type { BlogPost } from "@/lib/blog-store";
 import { scrollToTarget } from "@/lib/smooth-scroll";
 
@@ -239,7 +238,7 @@ export default function BlogsPage() {
                     disabled={isSubmitting || !password.trim()}
                     className={`${SOLID} mt-6`}
                   >
-                    <Liquid>{isSubmitting ? "Checking…" : "Unlock ↗"}</Liquid>
+                    <span className="solid">{isSubmitting ? "Checking…" : "Unlock ↗"}</span>
                   </button>
                 </div>
               </div>
@@ -284,7 +283,7 @@ export default function BlogsPage() {
                 />
                 <div className="mt-2 flex flex-wrap gap-3">
                   <button type="button" onClick={handleSubmit} disabled={!canSave} className={SOLID}>
-                    <Liquid>{isSubmitting ? "Saving…" : draft.id ? "Update post ↗" : "Publish ↗"}</Liquid>
+                    <span className="solid">{isSubmitting ? "Saving…" : draft.id ? "Update post ↗" : "Publish ↗"}</span>
                   </button>
                   {draft.id && (
                     <button

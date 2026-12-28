@@ -6,7 +6,6 @@ import Link from "next/link";
 import { EMAIL, LINKS, PHASES } from "@/data/portfolio";
 import { go } from "./Chrome";
 import { useScrollFrame, useStill } from "./useScrollFrame";
-import Liquid from "@/components/ui/Liquid";
 
 /* ══════════════════════════════════════════════════════════════════
    (10) CONTACT — the page zooms out of its own last section and turns
@@ -24,7 +23,7 @@ const Mini = {
     <div className="mini mini--mid mini--row">
       <b style={{ fontSize: "2.4em" }}>Zanska</b>
       <span className="mini__board">
-        <Image src="/work/nubra.webp" alt="" fill unoptimized />
+        <Image src="/work/nubra-poster.webp" alt="" fill unoptimized />
       </span>
     </div>
   ),
@@ -200,7 +199,7 @@ export default function Contact() {
                 throughput, or systems that have outgrown their original design.
               </p>
               <a className="btn cap" href={`mailto:${EMAIL}`}>
-                <Liquid>Get in touch →</Liquid>
+                <span className="solid">Get in touch →</span>
               </a>
               <button type="button" className="cap contact__copy" onClick={copy} aria-live="polite">
                 {copied ? "Copied ✓" : EMAIL}

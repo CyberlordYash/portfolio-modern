@@ -4,7 +4,6 @@ import { useEffect, useMemo, useState } from "react";
 import { Rise } from "@/components/ui/Reveal";
 import { scrollToTarget } from "@/lib/smooth-scroll";
 import { ErrorLine, FIELD, PageHead, SOLID } from "@/components/ui/Folio";
-import Liquid from "@/components/ui/Liquid";
 import type { WorklogEntry } from "@/lib/worklog-store";
 
 type DraftEntry = {
@@ -192,7 +191,7 @@ export default function WorkJournal({ onUnauthorized }: { onUnauthorized?: () =>
                 disabled={isSubmitting || !draft.title.trim() || !draft.note.trim()}
                 className={SOLID}
               >
-                <Liquid>{isSubmitting ? "Saving…" : draft.id ? "Update entry ↗" : "Save entry ↗"}</Liquid>
+                <span className="solid">{isSubmitting ? "Saving…" : draft.id ? "Update entry ↗" : "Save entry ↗"}</span>
               </button>
               {draft.id && (
                 <button

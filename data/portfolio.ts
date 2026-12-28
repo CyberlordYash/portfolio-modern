@@ -38,8 +38,8 @@ export type Job = {
   bullets: string[];
   link: { label: string; href: string } | null;
   tech: string[];
-  /** The product, shown as the panel in the ride and linked from it. */
-  app: { img: string; href: string; cta: string };
+  /** The product, shown as the panel in the ride and linked from it; `img` is the film's first frame. */
+  app: { img: string; film: string; href: string; cta: string };
 };
 
 export const JOBS: Job[] = [
@@ -66,7 +66,8 @@ export const JOBS: Job[] = [
     link: { label: "nubra.io", href: "https://nubra.io" },
     tech: ["Golang", "NATS JetStream", "Kafka", "PostgreSQL", "Redis", "Kubernetes", "Python", "OpenTelemetry"],
     app: {
-      img: "/work/nubra.webp",
+      img: "/work/nubra-poster.webp",
+      film: "/work/nubra.mp4",
       href: "https://play.google.com/store/apps/details?id=com.zanskar.nubra&hl=en_IN",
       cta: "Nubra on Google Play ↗",
     },
@@ -92,7 +93,8 @@ export const JOBS: Job[] = [
     link: { label: "onefinnet.com", href: "https://onefinnet.com/talent" },
     tech: ["Golang", "Next.js", "Material UI", "Azure AI", "Grafana", "Prometheus", "Loki"],
     app: {
-      img: "/work/onefinnet-spot.webp",
+      img: "/work/spot-poster.webp",
+      film: "/work/spot.mp4",
       href: "https://play.google.com/store/apps/details?id=com.onefinnet.spot&hl=en_IN",
       cta: "Spot on Google Play ↗",
     },
@@ -117,7 +119,8 @@ export const JOBS: Job[] = [
     link: { label: "ambill.ai", href: "https://www.ambill.ai/" },
     tech: ["Next.js", "React", "TypeScript", "Tailwind CSS", "FeathersJS", "PostgreSQL", "GCP"],
     app: {
-      img: "/work/ambill-app.webp",
+      img: "/work/ambill-poster.webp",
+      film: "/work/ambill.mp4",
       href: "https://www.ambill.ai/",
       cta: "Visit ambill.ai ↗",
     },

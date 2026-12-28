@@ -5,7 +5,7 @@ import { useScrollFrame, useStill } from "./useScrollFrame";
 import { scrollToTarget } from "@/lib/smooth-scroll";
 import { typeOut } from "./keys";
 import { ENTER, REST } from "./timeline";
-import Liquid from "@/components/ui/Liquid";
+import Film from "./Film";
 
 /* ══════════════════════════════════════════════════════════════════
    RIDE — vertical scroll becomes a sideways drive past each stop
@@ -28,6 +28,8 @@ export type Stop = {
   href?: string;
   cta?: string;
   panel: React.ReactNode;
+  /** A looping video over the panel; the panel must be its first frame. */
+  film?: string;
 };
 
 /** Flat strips that make up one curved panel. */
@@ -233,15 +235,18 @@ export default function Ride({
         <div ref={track} className="ride__track">
           {stops.map((s, i) => {
             const link = s.href ? { href: s.href, target: "_blank", rel: "noopener noreferrer" } : null;
+            const film = still ? undefined : s.film;
             const inner = (
               <>
                 {Array.from({ length: SLICES }, (_, k) => (
                   <span key={k} className="slice" style={{ "--k": k } as React.CSSProperties}>
                     <span className="slice__win">
                       <span className="slice__pic">{s.panel}</span>
+                      {film && <canvas data-film="main" aria-hidden />}
                     </span>
                     <span className="slice__win slice__win--mirror" aria-hidden>
                       <span className="slice__pic">{s.panel}</span>
+                      {film && <canvas data-film="mirror" />}
                     </span>
                   </span>
                 ))}
@@ -270,11 +275,12 @@ export default function Ride({
                   </h3>
                 </div>
                 <div className="stop__panel" style={{ "--n": SLICES } as React.CSSProperties}>
+                  {film && <Film src={film} order={i} />}
                   {link ? (
                     <a {...link} onFocus={(e) => e.currentTarget.matches(":focus-visible") && onFocus(i)()} className="panel3" aria-label={`${s.name}: ${s.cta}`}>
                       {inner}
                       <span className="panel3__cta cap" data-leaf={LIFT + 0.006}>
-                        <Liquid>{s.cta}</Liquid>
+                        <b>{s.cta}</b>
                       </span>
                     </a>
                   ) : (

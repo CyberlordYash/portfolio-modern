@@ -12,7 +12,6 @@ import {
 import { AnimatePresence, motion } from "framer-motion";
 import { EASE } from "@/components/ui/Reveal";
 import { SOLID } from "@/components/ui/Folio";
-import Liquid from "@/components/ui/Liquid";
 
 /* ══════════════════════════════════════════════════════════════════
    TYPING TEST
@@ -570,7 +569,7 @@ export default function TypingTest() {
             <ResultView result={result} config={config} />
             <div className="mt-10 flex flex-wrap justify-center gap-4">
               <button ref={nextRef} type="button" onClick={() => restart()} className={SOLID}>
-                <Liquid>Next test ↗</Liquid>
+                <span className="solid">Next test ↗</span>
               </button>
               <button type="button" onClick={() => restart(words)} className="elink micro self-center">
                 Repeat this test

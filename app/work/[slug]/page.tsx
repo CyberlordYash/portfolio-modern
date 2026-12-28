@@ -9,7 +9,6 @@ import { Masthead } from "@/components/stage/Chrome";
 import { Sound } from "@/components/stage/Sound";
 import { EMAIL, JOBS } from "@/data/portfolio";
 import { CASES } from "@/data/work";
-import Liquid from "@/components/ui/Liquid";
 
 type Props = { params: { slug: string } };
 
@@ -86,7 +85,7 @@ export default function CasePage({ params }: Props) {
             </p>
             <CaseIndex items={c.sections.map((s) => ({ id: s.id, label: s.nav }))} />
             <a className="case__btn cap" href={job.app.href} target="_blank" rel="noopener noreferrer">
-              <Liquid>{job.app.cta}</Liquid>
+              <span className="solid">{job.app.cta}</span>
             </a>
           </div>
         </aside>

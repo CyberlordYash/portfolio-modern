@@ -37,6 +37,7 @@ const jobStops: Stop[] = JOBS.map((j) => ({
   href: j.app.href,
   cta: j.app.cta,
   panel: <Shot src={j.app.img} />,
+  film: j.app.film,
 }));
 
 const projectStops: Stop[] = projects.map((p) => ({

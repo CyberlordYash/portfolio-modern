@@ -27,6 +27,7 @@ This is a **Next.js 14 (App Router)** personal portfolio for Yash Sachan, deploy
 
 - `HeroType` — wordmark that is a live prompt (type a command, press Enter)
 - `Ride` — pinned section where vertical scroll turns a curved 3D wall past the reader (work experience, projects). Letters and panel slices are placed on a cylinder one by one; opacity/overflow/mask only on those leaves, or the 3D flattens
+- `Film` — plays a looping product film (`public/work/*.mp4`, 10 s, 60 fps) on the three job panels: one hidden video painted onto every strip. The poster is the film's first frame
 - `Sections` — Duties (a full-screen panel per product, "I am building Nubra", opening `/work/[slug]`; the companies themselves are in the Ride), AI, Tracks, Stack (paper wedge), About, Index (credentials + method)
 - `Contact` — zoom-out board and footer
 - `Keyboard3D` — one fixed WebGL canvas: a full-size keyboard ridden like a skateboard. `timeline.ts` turns `[data-scene]` elements into scroll keyframes (`SIZE` scales everything); `keys.ts` is the layout, key-press bus and rider cues (`signal`)
@@ -71,7 +72,7 @@ Homepage copy (jobs, stack, AI tracks, certificates, facts, links) lives in `dat
 
 `components/ui/` contains Aceternity UI / custom animated primitives (3D cards, moving borders, spotlight, sparkles, globe, etc.). These are self-contained and use `framer-motion` for animations.
 
-`Liquid.tsx` is the surface of every solid button: put it around the label, inside the `<a>`/`<button>`. One shared WebGL canvas paints the dark royal-blue metal; corners stay sharp.
+`.solid` (`app/globals.css`) is every solid button: a flat white, sharp-cornered `<span>` around the label, inside the `<a>`/`<button>`; blue on hover. The hover tag on the `Ride` panels matches it.
 
 `utils/cn.ts` is the standard `clsx` + `tailwind-merge` utility used across all components.
 
