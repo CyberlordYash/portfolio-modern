@@ -4,7 +4,9 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { mergeGeometries, toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { onFrame } from "@/lib/frame-loop";
+import { spring, step, type Spring } from "@/lib/spring";
 import Rider, { type RiderHandle, type Spot } from "./Rider";
 import Thrusters, { type ThrusterHandle } from "./Thrusters";
 import { BOARD_D, BOARD_W, KEYS, NAV_X, PAD_X, emitModelKey, held, hold, presses, releaseAll, tap, type KeyDef } from "./keys";
@@ -41,12 +43,16 @@ const FILL = [
 /** Screws in the underside. */
 const SCREWS = [-0.46, -0.16, 0.16, 0.46].flatMap((x) => [-1, 1].map((z) => [x * OUTER_W, z * (OUTER_D / 2 - 0.3)]));
 
+/** Height of the caps' centres. */
+const CAP_Y = 0.62;
 /** Each row of caps leans towards the middle one, radians. */
 const SCULPT = [0.1, 0.06, 0, -0.045, -0.06];
 
 const RAD = Math.PI / 180;
 const FOV = 25;
 const CAM_Z = 40;
+/** Parts of the pose that move on a spring. */
+const SPRUNG = ["x", "y", "s", "ry", "rz"] as const;
 const TRICK_FOR = 0.95;
 /** Seconds the rider takes to hop off the board, or back on. */
 const STEP_FOR = 0.62;
@@ -84,42 +90,93 @@ const smooth = (a: number, b: number, v: number) => {
   return t * t * (3 - 2 * t);
 };
 
+/* A rounded box lists every triangle's corners on their own. All caps have
+   the same net, so which corners are really one point is worked out once. */
+const ROUND = 3; // segments per rounded edge
+function capNet() {
+  const net = new THREE.BoxGeometry(1, 1, 1, ROUND * 2 + 1, ROUND * 2 + 1, ROUND * 2 + 1);
+  const at = net.attributes.position;
+  const ids = new Map<string, number>();
+  const from: number[] = []; // for each point, one of the box's corners that has it
+  const index = Array.from(net.index!.array, (v, n) => {
+    const key = `${at.getX(v).toFixed(3)} ${at.getY(v).toFixed(3)} ${at.getZ(v).toFixed(3)}`;
+    let id = ids.get(key);
+    if (id === undefined) {
+      ids.set(key, (id = from.length));
+      from.push(n);
+    }
+    return id;
+  });
+  net.dispose();
+  return { index, from };
+}
+
 /* A sculpted cap: rounded box, tapered towards a slightly dished top,
-   with the legend projected straight down onto it. */
-function capGeometry(k: KeyDef, i: number) {
+   with the legend projected straight down onto it. Placed on the board. */
+function capGeometry(k: KeyDef, i: number, net: ReturnType<typeof capNet>) {
   const w = k.w - 0.07;
   const d = k.d - 0.07;
   const h = 0.66;
-  const geo = new RoundedBoxGeometry(w, h, d, 5, 0.075);
-  const shade = new Float32Array(geo.attributes.position.count * 3);
-  const pos = geo.attributes.position as THREE.BufferAttribute;
-  const uv = geo.attributes.uv as THREE.BufferAttribute;
+  const box = new RoundedBoxGeometry(w, h, d, ROUND, 0.075);
+  const count = net.from.length;
+  const at = new Float32Array(count * 3);
+  const uv = new Float32Array(count * 2);
+  const shade = new Float32Array(count * 3);
+  const src = box.attributes.position;
   const inset = 0.15;
   const topW = w / 2 - inset;
   const topD = d / 2 - inset;
   const cx = i % GRID;
   const cy = Math.floor(i / GRID);
-  for (let n = 0; n < pos.count; n++) {
-    const t = smooth(-h / 2, h / 2, pos.getY(n));
-    let x = pos.getX(n);
-    let z = pos.getZ(n);
+  for (let n = 0; n < count; n++) {
+    let x = src.getX(net.from[n]);
+    let y = src.getY(net.from[n]);
+    let z = src.getZ(net.from[n]);
+    const t = smooth(-h / 2, h / 2, y);
     x -= Math.sign(x) * inset * t * Math.min(1, Math.abs(x) / (w / 2));
     z -= Math.sign(z) * inset * t * Math.min(1, Math.abs(z) / (d / 2)) + 0.03 * t;
-    pos.setX(n, x);
-    pos.setZ(n, z);
-    if (pos.getY(n) > h / 2 - 0.02) {
+    if (y > h / 2 - 0.02) {
       const across = Math.min(1, Math.abs(x) / topW);
-      pos.setY(n, pos.getY(n) - 0.05 * (1 - across * across) * (k.id === "SPACE" ? -0.6 : 1));
+      y -= 0.05 * (1 - across * across) * (k.id === "SPACE" ? -0.6 : 1);
     }
+    at.set([x, y, z], n * 3);
     // Light doesn't reach down between the caps.
-    shade.fill(0.12 + 0.88 * smooth(-h * 0.5, h * 0.42, pos.getY(n)), n * 3, n * 3 + 3);
+    shade.fill(0.12 + 0.88 * smooth(-h * 0.5, h * 0.42, y), n * 3, n * 3 + 3);
     const u = Math.min(0.985, Math.max(0.015, x / (2 * topW) + 0.5));
     const v = Math.min(0.985, Math.max(0.015, (z + 0.03) / (2 * topD) + 0.5));
-    uv.setXY(n, (cx + u) / GRID, 1 - (cy + v) / GRID);
+    uv.set([(cx + u) / GRID, 1 - (cy + v) / GRID], n * 2);
   }
+  box.dispose();
+  const geo = new THREE.BufferGeometry();
+  geo.setIndex(net.index);
+  geo.setAttribute("position", new THREE.BufferAttribute(at, 3));
+  geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
   geo.setAttribute("color", new THREE.BufferAttribute(shade, 3));
+  geo.setAttribute("aKey", new THREE.BufferAttribute(new Float32Array(count).fill(i), 1));
   geo.computeVertexNormals();
+  geo.rotateX(SCULPT[Math.min(4, Math.floor(k.z + 2.5))]);
+  geo.translate(k.x, CAP_Y, k.z);
   return geo;
+}
+
+/* The whole set of caps is one mesh, so it is one draw instead of a hundred;
+   each key's travel is read from `uPress` by its number. */
+function capsGeometry() {
+  const net = capNet();
+  const parts = KEYS.map((k, i) => capGeometry(k, i, net));
+  const all = mergeGeometries(parts)!;
+  parts.forEach((g) => g.dispose());
+  return all;
+}
+const PRESS_SLOTS = Math.ceil(KEYS.length / 4);
+function pressable(m: THREE.Material, uPress: { value: Float32Array }) {
+  m.onBeforeCompile = (s) => {
+    s.uniforms.uPress = uPress;
+    s.vertexShader = s.vertexShader
+      .replace("#include <common>", `#include <common>\nattribute float aKey;\nuniform vec4 uPress[${PRESS_SLOTS}];`)
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nint key = int(aKey + 0.5);\ntransformed.y -= uPress[key / 4][key % 4] * 0.27;");
+  };
+  return m;
 }
 
 function roundedRect(shape: THREE.Shape | THREE.Path, w: number, d: number, r: number) {
@@ -211,12 +268,13 @@ function Studio() {
   return null;
 }
 
-function Board() {
+function Board({ onDrawn }: { onDrawn?: () => void }) {
+  const drawn = useRef(false);
   const spin = useRef<THREE.Group>(null);
   const root = useRef<THREE.Group>(null);
   const rider = useRef<RiderHandle>(null);
   const nitro = useRef<ThrusterHandle>(null);
-  const caps = useRef<(THREE.Mesh | null)[]>([]);
+  const shown = useRef(true);
   const floor = useRef<THREE.Mesh>(null);
   const wall = useRef<THREE.Mesh>(null);
   const led = useRef<THREE.MeshStandardMaterial>(null);
@@ -246,7 +304,7 @@ function Board() {
   }, [atlas, canvas]);
 
   const geo = useMemo(
-    () => ({ caps: KEYS.map(capGeometry), frame: caseGeometry(), base: baseGeometry(), shadow: shadowTexture(),
+    () => ({ caps: capsGeometry(), frame: caseGeometry(), base: baseGeometry(), shadow: shadowTexture(),
       screw: new THREE.CylinderGeometry(0.13, 0.15, 0.05, 28),
       socket: new THREE.CylinderGeometry(0.065, 0.065, 0.03, 6),
       steel: new THREE.MeshStandardMaterial({ color: "#c3c6d2", roughness: 0.25, metalness: 1 }),
@@ -254,7 +312,26 @@ function Board() {
     }),
     [],
   );
-  const capMat = useMemo(() => new THREE.MeshPhysicalMaterial({ map: atlas, vertexColors: true, roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.32 }), [atlas]);
+  const uPress = useMemo(() => ({ value: new Float32Array(PRESS_SLOTS * 4) }), []);
+  const capMat = useMemo(
+    () => pressable(new THREE.MeshPhysicalMaterial({ map: atlas, vertexColors: true, roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.32 }), uPress),
+    [atlas, uPress],
+  );
+  const capDepth = useMemo(() => pressable(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), uPress), [uPress]);
+  /* Which cap is under the pointer, from the board's own flat layout. */
+  const capHit = useMemo(() => {
+    const inv = new THREE.Matrix4();
+    const local = new THREE.Ray();
+    const box = new THREE.Box3(new THREE.Vector3(-BOARD_W / 2, 0.3, -BOARD_D / 2), new THREE.Vector3(BOARD_W / 2, 0.95, BOARD_D / 2));
+    const p = new THREE.Vector3();
+    return function (this: THREE.Mesh, ray: THREE.Raycaster, hits: THREE.Intersection[]) {
+      local.copy(ray.ray).applyMatrix4(inv.copy(this.matrixWorld).invert());
+      if (!local.intersectBox(box, p)) return;
+      const k = KEYS.find((k) => Math.abs(k.x - p.x) <= k.w / 2 && Math.abs(k.z - p.z) <= k.d / 2);
+      const point = p.clone().applyMatrix4(this.matrixWorld);
+      if (k) hits.push({ distance: ray.ray.origin.distanceTo(point), point, object: this, instanceId: KEYS.indexOf(k) });
+    };
+  }, []);
   const caseMat = useMemo(() => new THREE.MeshPhysicalMaterial({ color: "#3b3c43", roughness: 0.3, metalness: 1, clearcoat: 0.4, clearcoatRoughness: 0.2 }), []);
 
   const live = useRef({
@@ -269,7 +346,8 @@ function Board() {
     first: true,
     lastScroll: 0,
     vel: 0,
-    press: new Float32Array(KEYS.length),
+    press: KEYS.map(() => spring()),
+    body: Object.fromEntries(SPRUNG.map((k) => [k, 0])) as Record<(typeof SPRUNG)[number], number>,
     // Mouse play: an extra rotation with inertia that springs home.
     drag: null as null | { x: number; y: number; moved: number; key: string | null; rider: boolean },
     splash: -10,
@@ -319,8 +397,7 @@ function Board() {
       at.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
       ray.setFromCamera(at, camera);
       const hit = ray.intersectObject(root.current, true).find((h) => !h.object.userData.shadow);
-      const data = hit?.object.userData;
-      return data ? { key: (data.key as string | undefined) ?? null, rider: !!data.rider } : null;
+      return hit ? { key: hit.instanceId === undefined ? null : KEYS[hit.instanceId].id, rider: !!hit.object.userData.rider } : null;
     };
     const interactive = (t: EventTarget | null) =>
       t instanceof Element && !!t.closest("a,button,input,textarea,select,label,[role=button]");
@@ -421,7 +498,16 @@ function Board() {
     const off = s.want.rx - s.at.rx;
     if (Math.abs(off) > 540) s.at.rx += Math.round(off / 360) * 360;
     const k = s.first ? 1 : 1 - Math.exp(-dt * 11);
-    for (const p of POSE_KEYS) s.at[p] += (s.want[p] - s.at[p]) * k;
+    for (const p of POSE_KEYS) {
+      if (s.first || s.reduced || !(p in s.body)) s.at[p] += (s.want[p] - s.at[p]) * k;
+      else {
+        // Where it is and how it sits are sprung: it carries a little past its mark.
+        const q = p as (typeof SPRUNG)[number];
+        const b: Spring = { x: s.at[p], v: s.body[q] };
+        s.at[p] = step(b, s.want[p], 2.1, 0.7, dt);
+        s.body[q] = b.v;
+      }
+    }
     s.first = false;
     const p = s.at;
 
@@ -524,15 +610,16 @@ function Board() {
     /* Keys: fast down, softer up, with a wave running through while it rides. */
     const ripple = Math.min(1, Math.abs(vel) * 0.9) * p.cruise;
     const since = time - s.splash;
-    for (let i = 0; i < KEYS.length; i++) {
-      const m = caps.current[i];
-      if (!m) continue;
+    for (let i = 0; seen && i < KEYS.length; i++) {
       const wave = ripple > 0.02 ? Math.max(0, Math.sin(KEYS[i].x * 0.62 + KEYS[i].z * 0.35 - scroll * 0.012)) ** 6 * ripple : 0;
       // A ring running out from where the rider lands.
       const ring = since < 0.6 ? Math.max(0, 1 - Math.abs(Math.hypot(KEYS[i].x, KEYS[i].z * 1.4) - since * 16) / 1.6) : 0;
       const to = Math.max(held[i], wave, ring);
-      s.press[i] += (to - s.press[i]) * (1 - Math.exp(-dt * (to > s.press[i] ? 42 : 17)));
-      m.position.y = 0.62 - s.press[i] * 0.27;
+      const b = s.press[i];
+      if (to === 0 && b.x === 0 && b.v === 0) continue;
+      step(b, to, to > b.x ? 10 : 6, to > b.x ? 0.9 : 0.42, dt); // pops back up past level
+      if (to === 0 && Math.abs(b.x) < 0.001 && Math.abs(b.v) < 0.01) b.x = b.v = 0;
+      uPress.value[i] = b.x;
     }
     if (led.current) led.current.emissiveIntensity = 1.6 + Math.sin(time * 2.4) * 0.7;
 
@@ -549,7 +636,17 @@ function Board() {
       wall.current.rotation.z = p.rz * RAD;
       wall.current.position.set(0.35, -0.75, -2.5);
     }
-  });
+
+    // Nothing in view: wipe the canvas once, then leave it alone.
+    if (g.visible) r.render(scene, camera);
+    else if (shown.current) r.clear();
+    shown.current = g.visible;
+    if (!drawn.current) {
+      drawn.current = true;
+      if (!g.visible) r.compile(scene, camera); // arrived mid-page: be ready for when it shows
+      onDrawn?.();
+    }
+  }, 1);
 
   return (
     <group ref={root}>
@@ -579,21 +676,7 @@ function Board() {
             <boxGeometry args={[x1 - x0, 0.62, z1 - z0]} />
           </mesh>
         ))}
-        {KEYS.map((k, i) => (
-          <mesh
-            key={k.id}
-            ref={(m) => {
-              caps.current[i] = m;
-            }}
-            geometry={geo.caps[i]}
-            material={capMat}
-            position={[k.x, 0.62, k.z]}
-            rotation={[SCULPT[Math.min(4, Math.floor(k.z + 2.5))], 0, 0]}
-            userData={{ key: k.id }}
-            castShadow
-            receiveShadow
-          />
-        ))}
+        <mesh geometry={geo.caps} material={capMat} customDepthMaterial={capDepth} raycast={capHit} castShadow receiveShadow />
         {/* Status light, top right of the bezel */}
         <mesh position={[OUTER_W / 2 - 0.7, 0.5, -OUTER_D / 2 + 0.2]}>
           <boxGeometry args={[0.32, 0.03, 0.08]} />
@@ -623,16 +706,24 @@ function Board() {
   );
 }
 
-export default function Keyboard3D({ onReady }: { onReady?: () => void }) {
+/* Drawn by the page's own clock, right after the scroll has moved. */
+function Clock() {
+  const advance = useThree((s) => s.advance);
+  useEffect(() => onFrame((now) => advance(now / 1000)), [advance]);
+  return null;
+}
+
+/** `onDrawn` runs once, after the first frame. */
+export default function Keyboard3D({ onDrawn }: { onDrawn?: () => void }) {
   return (
     <div aria-hidden className="pointer-events-none fixed inset-0 z-[45]">
       <Canvas
-        shadows
+        frameloop="never"
+        shadows="percentage"
         dpr={[1, 1.75]}
         camera={{ position: [0, 0, CAM_Z], fov: FOV, near: 5, far: 90 }}
         gl={{ antialias: true, alpha: true, powerPreference: "high-performance" }}
         style={{ pointerEvents: "none" }}
-        onCreated={onReady}
       >
         <ambientLight intensity={0.05} />
         {/* Rim lights from behind */}
@@ -643,7 +734,7 @@ export default function Keyboard3D({ onReady }: { onReady?: () => void }) {
           intensity={2.3}
           color="#ffffff"
           castShadow
-          shadow-mapSize={[1536, 1024]}
+          shadow-mapSize={[1024, 768]}
           shadow-camera-left={-12}
           shadow-camera-right={12}
           shadow-camera-top={9}
@@ -652,8 +743,9 @@ export default function Keyboard3D({ onReady }: { onReady?: () => void }) {
           shadow-bias={-0.0008}
           shadow-normalBias={0.03}
         />
+        <Clock />
         <Studio />
-        <Board />
+        <Board onDrawn={onDrawn} />
       </Canvas>
     </div>
   );

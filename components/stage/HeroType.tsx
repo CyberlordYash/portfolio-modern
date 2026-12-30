@@ -231,8 +231,8 @@ export default function HeroType() {
   return (
     <section ref={root} id="home" className="hero" data-ready={ready || undefined}>
       <div className="grid4 hero__top">
-        <p className="cap hero__no">(01) Software engineer</p>
-        <p className="hero__say">
+        <p className="cap hero__no" data-rise>(01) Software engineer</p>
+        <p className="hero__say" data-rise>
           I build backend systems that stay fast under load, and correct while they do.
         </p>
       </div>

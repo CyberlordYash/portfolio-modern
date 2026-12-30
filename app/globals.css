@@ -2238,12 +2238,28 @@ a.ptile--accent:hover {
   background: linear-gradient(90deg, transparent, #fff, transparent);
   animation: horizon 0.9s linear infinite;
 }
+.horizon--draw { animation: horizon-draw 0.9s var(--spring-soft) both; }
+@keyframes horizon-draw { from { transform: scaleX(0); } }
 @keyframes horizon {
   from { transform: translateX(-100%); }
   to { transform: translateX(420%); }
 }
 @media (prefers-reduced-motion: reduce) {
   .horizon i { display: none; }
+}
+
+/* ── Springs ──
+   The page's two eases: `--spring` passes its mark and comes back, for small
+   things under the finger; `--spring-soft` barely does, for larger ones. */
+:root {
+  --spring: cubic-bezier(0.3, 1.5, 0.5, 1);
+  --spring-soft: cubic-bezier(0.2, 1.08, 0.36, 1);
+}
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    --spring: linear(0, 0.071, 0.241, 0.453, 0.665, 0.848, 0.988, 1.082, 1.132, 1.148, 1.138, 1.114, 1.082, 1.051, 1.024, 1.003, 0.988, 0.981, 0.978, 0.979, 0.983, 0.988, 0.992, 0.996, 0.999, 1.002, 1.003, 1.003, 1.003, 1.003, 1.002, 1.001, 1);
+    --spring-soft: linear(0, 0.034, 0.118, 0.228, 0.348, 0.466, 0.577, 0.675, 0.759, 0.829, 0.884, 0.928, 0.96, 0.984, 1, 1.01, 1.016, 1.019, 1.02, 1.019, 1.017, 1.015, 1.013, 1.01, 1.008, 1.006, 1.005, 1.003, 1.002, 1.001, 1.001, 1, 1);
+  }
 }
 
 /* ── Solid buttons ──
@@ -2257,8 +2273,12 @@ a.ptile--accent:hover {
   font-weight: 500;
   color: #000;
   background: #fff;
-  transition: background 0.2s, color 0.2s;
+  transition: background 0.2s, color 0.2s, scale 0.6s var(--spring);
 }
 .solid:hover,
 :focus-visible > .solid { color: #fff; background: #1a32ff; }
+@media (hover: hover) {
+  :is(a, button:enabled):hover > .solid { scale: 1.04; }
+}
+:is(a, button:enabled):active > .solid { scale: 0.94; transition-duration: 0.2s, 0.2s, 0.14s; }
 button:disabled > .solid { opacity: 0.4; color: #000; background: #fff; }

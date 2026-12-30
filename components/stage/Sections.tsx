@@ -2,7 +2,7 @@
 
 import type { IconType } from "react-icons";
 import { SiAnsible, SiCplusplus, SiGo, SiRust, SiTerraform } from "react-icons/si";
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -18,6 +18,8 @@ import {
   RECOGNITION,
 } from "@/data/portfolio";
 import { CASES } from "@/data/work";
+import { onFrame } from "@/lib/frame-loop";
+import { spring, step } from "@/lib/spring";
 import TerminalSnake from "@/app/TerminalSnake";
 import { Masthead } from "./Chrome";
 import Sea from "./Sea";
@@ -29,10 +31,39 @@ const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 
 /* ══ (03) On the job ═══════════════════════════════════════════════
    One full-screen panel per job over a wall of the product's own screens.
-   Each slides over the last, and opens that job's page. */
+   Each slides over the last, and opens that job's page. Its picture eases
+   back to size as it arrives, and dims as the next one covers it. */
 export function Duties() {
+  const root = useRef<HTMLElement>(null);
+  const box = useRef({ top: 0, pitch: 1, pics: [] as HTMLElement[] });
+  const still = useStill();
+  useScrollFrame(
+    (scroll) => {
+      const { top, pitch, pics } = box.current;
+      const vh = window.innerHeight;
+      const arrived = (i: number) => (still ? 1 : clamp01((scroll + vh - top - i * pitch) / vh));
+      pics.forEach((pic, i) => {
+        const scale = `scale(${(1 + 0.16 * (1 - arrived(i)) ** 1.6).toFixed(4)})`;
+        const img = pic.lastElementChild as HTMLElement;
+        if (img.style.transform !== scale) img.style.transform = scale;
+        const seen = String(i < pics.length - 1 && !still ? 1 - 0.65 * arrived(i + 1) : 1);
+        if (pic.style.opacity !== seen) pic.style.opacity = seen;
+      });
+    },
+    () => {
+      const el = root.current;
+      if (!el) return;
+      const [first, second] = Array.from(el.querySelectorAll<HTMLElement>(".duty"));
+      box.current = {
+        top: el.getBoundingClientRect().top + window.scrollY,
+        pitch: first.offsetHeight + parseFloat(getComputedStyle(second).marginTop),
+        pics: Array.from(el.querySelectorAll("picture")),
+      };
+    },
+    [still],
+  );
   return (
-    <section id="duties" data-scene="duties" className="duties" aria-label="On the job">
+    <section ref={root} id="duties" data-scene="duties" className="duties" aria-label="On the job">
       {CASES.map((c) => {
         const j = JOBS[c.job];
         return (
@@ -43,24 +74,27 @@ export function Duties() {
               <img src={`/work/${c.slug}-d.webp`} alt="" loading="eager" decoding="async" />
             </picture>
             <div className="duty__in">
-              <p className="duty__at cap">
+              <p className="duty__at cap" data-rise>
                 <span>
                   <span className="is-accent">({j.idx})</span> {j.company}
                 </span>
                 <span>{j.role}</span>
               </p>
-              <h3>
+              <h3 data-rise>
                 {c.verb} <span className="tint">{c.made}</span>
               </h3>
-              <p className="duty__lead">{c.behind}</p>
-              <p className="duty__about">{c.focus}</p>
-              <ul className="cap">
+              <p className="duty__lead" data-rise>{c.behind}</p>
+              <p className="duty__about" data-rise>{c.focus}</p>
+              <ul className="cap" data-rise>
                 {c.fields.map((f) => (
                   <li key={f}>{f}</li>
                 ))}
               </ul>
               <Link href={`/work/${c.slug}`} className="duty__open cap" onClick={() => (comeback.y = window.scrollY)} aria-label={`Open my work on ${c.made}, at ${j.company}`}>
-                <span className="solid">Open the work →</span>
+                {/* The robot stands by the link, so only what is inside it moves. */}
+                <span className="solid" data-rise>
+                  Open the work →
+                </span>
               </Link>
             </div>
           </article>
@@ -114,19 +148,19 @@ export function AI() {
         </svg>
       </div>
       <div ref={card} className="ai__main">
-        <h2 className="big">
+        <h2 className="big" data-rise>
           I ship with agents,
           <br />
           <span className="dim">not autocomplete.</span>
         </h2>
         <div className="ai__cols">
-          <p className="mono">
+          <p className="mono" data-rise>
             I run Claude Code as a harness: parallel sub-agents explore, plan and build, while I own the architecture
             and review every diff.
           </p>
           <dl className="spec">
             {AI_WORKFLOW.map((w, i) => (
-              <div key={w.k} data-on={i === step || undefined}>
+              <div key={w.k} data-rise data-on={i === step || undefined}>
                 <dt>
                   <span>{pad(i + 1)}</span> {w.k}
                 </dt>
@@ -135,7 +169,7 @@ export function AI() {
             ))}
           </dl>
         </div>
-        <p className="cap cap--dim">{AI_TOOLS.join(" · ")}</p>
+        <p className="cap cap--dim" data-rise>{AI_TOOLS.join(" · ")}</p>
       </div>
     </section>
   );
@@ -189,7 +223,7 @@ export function Stack() {
       <Masthead ghost />
       <div className="stack__in">
         <p className="cap sec">(06) Stack</p>
-        <h2 className="big">
+        <h2 className="big" data-rise>
           What I reach
           <br />
           for first.
@@ -198,7 +232,7 @@ export function Stack() {
           {CORE.map((c) => {
             const Logo = LOGOS[c.name];
             return (
-              <li key={c.name}>
+              <li key={c.name} data-rise>
                 <h3>
                   <Logo aria-hidden />
                   {c.name}
@@ -210,12 +244,12 @@ export function Stack() {
           })}
         </ul>
         <div className="iac">
-          <p className="cap">Infrastructure as code</p>
-          <p className="iac__tool">
+          <p className="cap" data-rise>Infrastructure as code</p>
+          <p className="iac__tool" data-rise>
             <SiTerraform aria-hidden />
             Terraform
           </p>
-          <p className="iac__tool">
+          <p className="iac__tool" data-rise>
             <SiAnsible aria-hidden />
             Ansible
           </p>
@@ -224,7 +258,7 @@ export function Stack() {
           <p className="cap sec">Working knowledge</p>
           <dl>
             {DOMAINS.map((d) => (
-              <div key={d.label}>
+              <div key={d.label} data-rise>
                 <dt className="cap">{d.label}</dt>
                 <dd>{d.techs.join(", ")}</dd>
               </div>
@@ -246,24 +280,24 @@ export function About() {
         <span>(07) About</span>
       </div>
       <div className="grid4 about__in">
-        <h2 className="big">Hi, I’m Yash.</h2>
-        <p className="mono">
+        <h2 className="big" data-rise>Hi, I’m Yash.</h2>
+        <p className="mono" data-rise>
           Order execution, event pipelines, the storage underneath: the machinery that only gets noticed when it stops.
           Most of my time goes to making things faster without making them wrong, which is a harder trade than it sounds.
         </p>
-        <p className="mono">
+        <p className="mono" data-rise>
           I’m from Greater Noida, now based in Bengaluru. I studied Computer Science at IIIT Sonepat, and spent most of
           those evenings on competitive programming. It still shows in how I approach a problem: work out the bound
           first, then write the code. Outside work I lift, and I write up what I learn.
         </p>
         <dl className="facts">
           {FACTS.map((f) => (
-            <div key={f.k} className="facts__row">
+            <div key={f.k} className="facts__row" data-rise>
               <dt className="cap cap--dim">{f.k}</dt>
               <dd>{f.v}</dd>
             </div>
           ))}
-          <div>
+          <div data-rise>
             <dt className="cap cap--dim">Education · 2021 — 2025</dt>
             <dd>
               B.Tech, Computer Science &amp; Engineering
@@ -271,7 +305,7 @@ export function About() {
               IIIT Sonepat, Haryana
             </dd>
           </div>
-          <div className="facts__links">
+          <div className="facts__links" data-rise>
             <dt className="cap cap--dim">Recognition</dt>
             {RECOGNITION.map((r) => (
               <dd key={r.label}>
@@ -293,22 +327,48 @@ export function About() {
 
 /* ══ (08) Credentials · (09) Method ════════════════════════════════
    One long index beside the upright board and its rider. Hovering a certificate
-   floats it next to the cursor. */
+   floats it next to the cursor, trailing it on a spring. */
 export function Index() {
   const peek = useRef<HTMLDivElement>(null);
   const [shown, setShown] = useState(-1);
+  const still = useStill();
+  const to = useRef({ x: 0, y: 0 });
+  const seen = useRef(false);
   const move = (e: React.PointerEvent) => {
     const el = peek.current;
     if (!el || e.pointerType !== "mouse") return;
-    const x = Math.min(e.clientX + 28, window.innerWidth - el.offsetWidth - 24);
-    const y = Math.min(Math.max(e.clientY - el.offsetHeight / 2, 110), window.innerHeight - el.offsetHeight - 24);
-    el.style.transform = `translate3d(${x}px,${y}px,0)`;
+    to.current = {
+      x: Math.min(e.clientX + 28, window.innerWidth - el.offsetWidth - 24),
+      y: Math.min(Math.max(e.clientY - el.offsetHeight / 2, 110), window.innerHeight - el.offsetHeight - 24),
+    };
   };
+  const on = shown >= 0;
+  useEffect(() => {
+    const el = peek.current;
+    seen.current = false;
+    if (!on || !el) return;
+    const [x, y, s] = [spring(), spring(), spring(0.86)];
+    return onFrame((_, dt) => {
+      if (!to.current.x) return;
+      if (!seen.current || still) {
+        // Opens where the cursor is, rather than flying in from the last place.
+        seen.current = true;
+        Object.assign(x, spring(to.current.x));
+        Object.assign(y, spring(to.current.y));
+        if (still) s.x = 1;
+      }
+      step(x, to.current.x, 2.6, 0.72, dt);
+      step(y, to.current.y, 2.6, 0.72, dt);
+      step(s, 1, 2.6, 0.55, dt);
+      const lean = Math.max(-7, Math.min(7, x.v * 0.006));
+      el.style.transform = `translate3d(${x.x.toFixed(1)}px,${y.x.toFixed(1)}px,0) rotate(${lean.toFixed(2)}deg) scale(${s.x.toFixed(4)})`;
+    });
+  }, [on, still]);
   return (
     <section id="index" data-scene="index" className="index grid4">
       <div className="index__main">
         <p className="cap sec">(08) Credentials</p>
-        <h2 className="big">Paper that backs it up.</h2>
+        <h2 className="big" data-rise>Paper that backs it up.</h2>
         <ul className="certs" onPointerMove={move} onPointerLeave={() => setShown(-1)}>
           {CERTS.map((c, i) => {
             const row = (
@@ -322,7 +382,7 @@ export function Index() {
               </>
             );
             return (
-              <li key={c.title} onPointerEnter={() => setShown(i)}>
+              <li key={c.title} data-rise onPointerEnter={() => setShown(i)}>
                 {c.link ? (
                   <a href={c.link} target="_blank" rel="noopener noreferrer">
                     {row}
@@ -336,10 +396,10 @@ export function Index() {
         </ul>
 
         <p className="cap sec index__method">(09) Method</p>
-        <h2 className="big">How I go about it.</h2>
+        <h2 className="big" data-rise>How I go about it.</h2>
         <ol className="phases">
           {PHASES.map((p, i) => (
-            <li key={p.title}>
+            <li key={p.title} data-rise>
               <span className="cap cap--dim">{pad(i + 1)}</span>
               <h3>{p.title}</h3>
               <p className="mono">{p.body}</p>
@@ -347,7 +407,7 @@ export function Index() {
           ))}
         </ol>
       </div>
-      <div ref={peek} className="peek" data-on={shown >= 0 || undefined} aria-hidden>
+      <div ref={peek} className="peek" data-on={on || undefined} aria-hidden>
         {CERTS.map((c, i) => (
           <Image key={c.title} src={c.image} alt="" sizes="360px" style={{ opacity: i === shown ? 1 : 0 }} />
         ))}

@@ -2,7 +2,9 @@
 
 import React, { useEffect, useRef } from "react";
 import { useScrollFrame, useStill } from "./useScrollFrame";
+import { onFrame } from "@/lib/frame-loop";
 import { scrollToTarget } from "@/lib/smooth-scroll";
+import { settled, spring, step } from "@/lib/spring";
 import { typeOut } from "./keys";
 import { ENTER, REST } from "./timeline";
 import Film from "./Film";
@@ -14,7 +16,8 @@ import Film from "./Film";
    turns past them. Names are bent onto the wall letter by letter and
    panels slice by slice, hung a little in front of it, so everything
    shares one camera: the sides swing in close, the middle sits back.
-   With reduced motion it is a plain vertical list.
+   The wall hangs on a spring: it trails a quick scroll, then swings past
+   its mark and settles. With reduced motion it is a plain vertical list.
 ══════════════════════════════════════════════════════════════════ */
 
 export type Stop = {
@@ -37,13 +40,14 @@ const SLICES = 10;
 /** How far panels hang in front of the wall, as a share of the page. */
 const LIFT = 0.035;
 
-/* One flat piece of the wall, in px along it: its own centre in the
-   layout, and the centre of the group it curves with. */
-type Leaf = { el: HTMLElement; own: number; group: number; lift: number; half: number };
+/* One flat piece of the wall, in px along it: its own centre in the layout,
+   the centre of the group it curves with, and how far round it can go, in
+   page widths, before it is out of sight. */
+type Leaf = { el: HTMLElement; own: number; group: number; lift: number; reach: number; hidden: boolean };
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
-/** Shade at a distance from the middle, in page widths. */
-const dim = (d: number) => clamp((Math.abs(d) - 0.36) * 2, 0, 0.94).toFixed(3);
+/** The furthest the wall can trail the scroll, as a share of the page. */
+const SWAY = 0.045;
 
 export default function Ride({
   id,
@@ -67,6 +71,8 @@ export default function Ride({
   const stage = useRef<HTMLDivElement>(null);
   const geo = useRef({ top: 0, run: 1, travel: 0, vw: 1, from: 0, radius: 1, leaves: [] as Leaf[], stops: [] as { c: number; stop: number }[] });
   const active = useRef(-1);
+  const inRange = useRef(false);
+  const sway = useRef(spring());
   const cancel = useRef<() => void>();
   // +1: the closing line is a stop too.
   const n = stops.length + 1;
@@ -105,18 +111,20 @@ export default function Ride({
       own: mid(el),
       group: mid(el),
       lift: Number(el.dataset.leaf) * vw,
-      half: 0,
+      reach: 0.56 + el.offsetWidth / 2 / vw,
+      hidden: false,
     }));
     t.querySelectorAll<HTMLElement>(".stop__panel").forEach((panel) => {
       const x = leftOf(panel);
       const w = panel.offsetWidth;
       panel.querySelectorAll<HTMLElement>(".slice").forEach((el, k) =>
-        leaves.push({ el, own: x + ((k + 0.5) / SLICES) * w, group: x + w / 2, lift: LIFT * vw, half: w / SLICES / 2 }),
+        leaves.push({ el, own: x + ((k + 0.5) / SLICES) * w, group: x + w / 2, lift: LIFT * vw, reach: 0.56 + w / SLICES / 2 / vw, hidden: false }),
       );
     });
     const marks = Array.from(t.querySelectorAll<HTMLElement>("[data-ride]")).map((el) => ({ c: mid(el), stop: Number(el.dataset.ride) }));
     const last = t.lastElementChild as HTMLElement;
     const lastC = last.offsetLeft + last.offsetWidth / 2;
+    leaves.forEach((l) => (l.el.style.visibility = ""));
     geo.current = {
       top: r.getBoundingClientRect().top + window.scrollY,
       run: Math.max(1, r.offsetHeight - window.innerHeight),
@@ -129,86 +137,91 @@ export default function Ride({
     };
   };
 
-  useScrollFrame(
-    (scroll) => {
-      if (still) {
-        for (const { el } of geo.current.leaves) {
-          el.style.transform = el.style.visibility = "";
-          ["--dim", "--d0", "--d1"].forEach((v) => el.style.removeProperty(v));
-        }
-        return;
+  const draw = (scroll: number) => {
+    const g = geo.current;
+    if (still) {
+      for (const { el } of g.leaves) el.style.transform = el.style.visibility = "";
+      return;
+    }
+    if (!track.current) return;
+    const p = (scroll - g.top) / g.run;
+    // Only while some of the stage is on screen.
+    inRange.current = scroll > g.top - window.innerHeight * 1.1 && scroll < g.top + g.run + window.innerHeight * 1.1;
+    if (!inRange.current) return;
+    const { vw, radius } = g;
+    // Arrives a little early and rests on the closing line.
+    const x = g.from - clamp((p + REST.early) / REST.span, 0, 1) * g.travel + sway.current.x * vw;
+    for (const leaf of g.leaves) {
+      const { el, own, group, lift } = leaf;
+      const r = radius - lift;
+      const angle = (group + x - vw / 2) / radius + (own - group) / r;
+      const hidden = Math.abs((angle * radius) / vw) > leaf.reach;
+      if (hidden !== leaf.hidden) {
+        leaf.hidden = hidden;
+        el.style.visibility = hidden ? "hidden" : "";
       }
-      const g = geo.current;
-      if (!track.current) return;
-      const p = (scroll - g.top) / g.run;
-      if (p < -0.35 || p > 1.35) return;
-      // Arrives a little early and rests on the closing line.
-      const x = g.from - clamp((p + REST.early) / REST.span, 0, 1) * g.travel;
-      const { vw, radius } = g;
-      for (const { el, own, group, lift, half } of g.leaves) {
-        const r = radius - lift;
-        const angle = (group + x - vw / 2) / radius + (own - group) / r;
-        const d = (angle * radius) / vw;
-        if (Math.abs(d) > 0.9) {
-          if (el.style.visibility !== "hidden") el.style.visibility = "hidden";
-          continue;
-        }
-        el.style.visibility = "";
-        el.style.transform = `translate3d(${(vw / 2 + r * Math.sin(angle) - own).toFixed(2)}px,0,${(radius - r * Math.cos(angle)).toFixed(2)}px) rotateY(${(-angle * 57.2958).toFixed(3)}deg)`;
-        if (half) {
-          // Shaded edge to edge, so neighbouring strips meet at the same tone.
-          el.style.setProperty("--d0", dim(d - half / vw));
-          el.style.setProperty("--d1", dim(d + half / vw));
-        } else el.style.setProperty("--dim", dim(d));
+      if (hidden) continue;
+      el.style.transform = `translate3d(${(vw / 2 + r * Math.sin(angle) - own).toFixed(2)}px,0,${(radius - r * Math.cos(angle)).toFixed(2)}px) rotateY(${(-angle * 57.2958).toFixed(3)}deg)`;
+    }
+    let near = -1;
+    let best = 0.3;
+    for (const { c, stop } of g.stops) {
+      const a = Math.abs(c + x - vw / 2) / vw;
+      if (a < best) {
+        best = a;
+        near = stop;
       }
-      let near = -1;
-      let best = 0.3;
-      for (const { c, stop } of g.stops) {
-        const a = Math.abs(c + x - vw / 2) / vw;
-        if (a < best) {
-          best = a;
-          near = stop;
-        }
-      }
-      // The board types each name as it pulls in.
-      if (near !== active.current) {
-        active.current = near;
-        cancel.current?.();
-        if (near >= 0 && near < stops.length) cancel.current = typeOut(stops[near].name.replace(/[^a-z ]/gi, ""), 65);
-      }
-    },
-    measure,
-    [still],
-  );
+    }
+    // The board types each name as it pulls in.
+    if (near !== active.current) {
+      active.current = near;
+      cancel.current?.();
+      if (near >= 0 && near < stops.length) cancel.current = typeOut(stops[near].name.replace(/[^a-z ]/gi, ""), 65);
+    }
+  };
+  useScrollFrame(draw, measure, [still]);
 
-  useEffect(() => () => cancel.current?.(), []);
-
-  /* The camera leans a little with the pointer, so near things slide over far ones. */
+  /* The spring, and the camera: it leans a little with the pointer, so near
+     things slide over far ones. Both rest as soon as they have settled. */
+  const latest = useRef(draw);
+  latest.current = draw;
   useEffect(() => {
-    if (still || !window.matchMedia("(pointer: fine)").matches) return;
-    let raf = 0;
+    if (still) return;
     const to = { x: 0, y: 0 };
-    const at = { x: 0, y: 0 };
-    const step = () => {
-      at.x += (to.x - at.x) * 0.07;
-      at.y += (to.y - at.y) * 0.07;
-      if (stage.current) stage.current.style.perspectiveOrigin = `${(50 + at.x * 14).toFixed(2)}% ${(42 + at.y * 9).toFixed(2)}%`;
-      raf = Math.abs(to.x - at.x) + Math.abs(to.y - at.y) > 0.002 ? requestAnimationFrame(step) : 0;
-    };
+    const cam = { x: spring(), y: spring() };
+    let was = window.scrollY;
+    const off = onFrame((_, dt) => {
+      const y = window.scrollY;
+      const moved = y - was;
+      was = y;
+      if (!inRange.current) return;
+      const { vw } = geo.current;
+      // A jump across the page isn't speed.
+      const speed = Math.abs(moved) > window.innerHeight ? 0 : moved / dt / vw;
+      const pull = clamp(speed * 0.014, -SWAY, SWAY);
+      if (pull || !settled(sway.current, 0, 0.00008)) {
+        step(sway.current, pull, 1.5, 0.42, dt);
+        latest.current(y);
+      }
+      if (stage.current && !(settled(cam.x, to.x, 0.002) && settled(cam.y, to.y, 0.002))) {
+        step(cam.x, to.x, 0.9, 0.8, dt);
+        step(cam.y, to.y, 0.9, 0.8, dt);
+        stage.current.style.perspectiveOrigin = `${(50 + cam.x.x * 14).toFixed(2)}% ${(42 + cam.y.x * 9).toFixed(2)}%`;
+      }
+    });
     const move = (e: PointerEvent) => {
-      const g = geo.current;
-      const y = window.scrollY - g.top;
-      if (y < -window.innerHeight || y > g.run + window.innerHeight) return;
+      if (e.pointerType !== "mouse") return;
       to.x = e.clientX / window.innerWidth - 0.5;
       to.y = e.clientY / window.innerHeight - 0.5;
-      if (!raf) raf = requestAnimationFrame(step);
     };
     window.addEventListener("pointermove", move, { passive: true });
     return () => {
+      off();
       window.removeEventListener("pointermove", move);
-      cancelAnimationFrame(raf);
     };
   }, [still]);
+
+  useEffect(() => () => cancel.current?.(), []);
 
   /* Tabbing to a stop scrolls the page to it, not the hidden track. */
   const onFocus = (i: number) => () => {

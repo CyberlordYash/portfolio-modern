@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState, type DependencyList } from "react";
-import { useScroll } from "framer-motion";
+import { onScrollFrame } from "@/lib/frame-loop";
 
 const useIso = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
@@ -9,7 +9,6 @@ const useIso = typeof window === "undefined" ? useEffect : useLayoutEffect;
    rather than through React. `measure` reads layout once up front and
    again only when the page's size changes. */
 export function useScrollFrame(draw: (scroll: number) => void, measure: () => void, deps: DependencyList = []) {
-  const { scrollY } = useScroll();
   const fns = useRef({ draw, measure });
   fns.current = { draw, measure };
 
@@ -28,7 +27,7 @@ export function useScrollFrame(draw: (scroll: number) => void, measure: () => vo
     ro.observe(document.body);
     window.addEventListener("resize", layout);
     document.fonts?.ready.then(layout);
-    const off = scrollY.on("change", (v) => fns.current.draw(v));
+    const off = onScrollFrame((y) => fns.current.draw(y));
     return () => {
       cancelAnimationFrame(raf);
       ro.disconnect();
@@ -36,7 +35,7 @@ export function useScrollFrame(draw: (scroll: number) => void, measure: () => vo
       off();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scrollY, ...deps]);
+  }, deps);
 }
 
 /* Reduced motion, resolved after mount: the server can't know it, and

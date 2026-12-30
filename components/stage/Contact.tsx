@@ -88,6 +88,7 @@ const ease = (t: number) => 1 - Math.pow(1 - t, 3);
 export default function Contact() {
   const root = useRef<HTMLElement>(null);
   const grid = useRef<HTMLDivElement>(null);
+  const low = useRef<HTMLDivElement>(null);
   const still = useStill();
   const g = useRef({ top: 0, run: 1, s: 4, x: 0, y: 0 });
   const [copied, setCopied] = useState(false);
@@ -95,11 +96,12 @@ export default function Contact() {
   useScrollFrame(
     (scroll) => {
       const el = grid.current;
-      if (!el || !root.current) return;
+      if (!el || !low.current) return;
       if (still || window.innerWidth < 900) {
         el.style.transform = "";
         el.style.opacity = "";
-        root.current.style.setProperty("--in", "1");
+        low.current.style.opacity = "1";
+        low.current.style.transform = "";
         return;
       }
       const p = Math.min(1, Math.max(0, (scroll - g.current.top) / g.current.run));
@@ -109,7 +111,9 @@ export default function Contact() {
       // Held back until the scene pins, or its opening frame would scroll
       // in as a second copy of the section above.
       el.style.opacity = String(Math.min(1, Math.max(0, p / 0.05)));
-      root.current.style.setProperty("--in", String(Math.min(1, Math.max(0, (p - 0.5) / 0.2))));
+      const seen = Math.min(1, Math.max(0, (p - 0.5) / 0.2));
+      low.current.style.opacity = String(seen);
+      low.current.style.transform = `translate3d(0,${((1 - seen) ** 2 * 36).toFixed(1)}px,0)`;
     },
     () => {
       const r = root.current;
@@ -177,7 +181,7 @@ export default function Contact() {
             </a>
           </div>
 
-          <div className="contact__low">
+          <div ref={low} className="contact__low">
             <div className="contact__ask">
               <p className="cap">(10) Contact</p>
               <h2>
@@ -210,11 +214,11 @@ export default function Contact() {
       </section>
 
       <footer className="foot">
-        <a className="foot__mail" href={`mailto:${EMAIL}`}>
+        <a className="foot__mail" data-rise href={`mailto:${EMAIL}`}>
           {EMAIL}
         </a>
         <div className="grid4 foot__cols">
-          <dl>
+          <dl data-rise>
             <dt className="cap cap--dim">Role</dt>
             <dd>Software Engineer, Zanskar Securities</dd>
             <dt className="cap cap--dim">Location</dt>
@@ -222,7 +226,7 @@ export default function Contact() {
             <dt className="cap cap--dim">Response</dt>
             <dd>Within 24 hours</dd>
           </dl>
-          <ul>
+          <ul data-rise>
             <li className="cap cap--dim">Elsewhere</li>
             {Object.entries({ GitHub: LINKS.github, LinkedIn: LINKS.linkedin, LeetCode: LINKS.leetcode, CodeChef: LINKS.codechef }).map(
               ([k, v]) => (
@@ -234,7 +238,7 @@ export default function Contact() {
               ),
             )}
           </ul>
-          <ul>
+          <ul data-rise>
             <li className="cap cap--dim">On this site</li>
             {[
               ["Worklog (private)", "/worklog"],

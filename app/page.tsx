@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import "./stage.css";
 import { JOBS, LINKS, PROJECT_SHORT } from "@/data/portfolio";
 import { projects } from "@/data";
@@ -9,10 +9,11 @@ import { Sound } from "@/components/stage/Sound";
 import { Masthead, Strip } from "@/components/stage/Chrome";
 import HeroType from "@/components/stage/HeroType";
 import Ride, { type Stop } from "@/components/stage/Ride";
+import Rise from "@/components/stage/Rise";
 import { AI, About, Duties, Index, Stack, Tracks } from "@/components/stage/Sections";
 import Contact from "@/components/stage/Contact";
 import { comeback } from "@/components/stage/comeback";
-import { useLoaderDone } from "@/lib/loader-ready";
+import { holdLoader, useLoaderDone } from "@/lib/loader-ready";
 import { scrollToTarget } from "@/lib/smooth-scroll";
 
 const Keyboard3D = dynamic(() => import("@/components/stage/Keyboard3D"), { ssr: false });
@@ -54,9 +55,15 @@ const projectStops: Stop[] = projects.map((p) => ({
 export default function Home() {
   const ready = useLoaderDone();
   const [gl, setGl] = useState(false);
+  const release = useRef(() => {});
   useEffect(() => {
     const c = document.createElement("canvas");
-    setGl(!!(c.getContext("webgl2") || c.getContext("webgl")));
+    const ok = !!(c.getContext("webgl2") || c.getContext("webgl"));
+    setGl(ok);
+    if (!ok) return;
+    // The curtain opens on a keyboard that has already been drawn once.
+    release.current = holdLoader();
+    return () => release.current();
   }, []);
 
   useEffect(() => {
@@ -72,10 +79,11 @@ export default function Home() {
       <div className="ground" aria-hidden />
       <Masthead />
       <Sound />
+      <Rise />
       <Strip until="about" />
       {gl && (
         <div className="kbd-layer" data-on={ready || undefined}>
-          <Keyboard3D />
+          <Keyboard3D onDrawn={() => release.current()} />
         </div>
       )}
 

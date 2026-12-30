@@ -3,10 +3,6 @@
 import { useEffect, useRef } from "react";
 import { useScrollFrame } from "./useScrollFrame";
 
-/* Strips far round the curve are off screen or nearly black. */
-const inSight = (leaf: HTMLElement) =>
-  leaf.style.visibility !== "hidden" && parseFloat(leaf.style.getPropertyValue("--d0") || "0") < 0.6;
-
 /* A looping film on a curved panel. The panel is cut into strips, so one
    hidden video paints them all: each strip (and its reflection) has a
    canvas over the still picture showing its own part of the frame. It
@@ -14,7 +10,10 @@ const inSight = (leaf: HTMLElement) =>
    film's first frame, and stays if the film can't play. */
 export default function Film({ src, order }: { src: string; order: number }) {
   const video = useRef<HTMLVideoElement>(null);
-  const strips = useRef<{ leaf: HTMLElement; ctx: CanvasRenderingContext2D; k: number; n: number; w: number }[]>([]);
+  const strips = useRef<{ leaf: HTMLElement; ctx: CanvasRenderingContext2D; k: number; n: number; w: number; mirror: boolean }[]>([]);
+  /* The frame, unpacked once at the size it is shown, for the strips to copy from. */
+  const sheet = useRef<CanvasRenderingContext2D | null>(null);
+  const painted = useRef(0);
   const range = useRef({ top: 0, end: 0 });
   const seen = useRef(false);
 
@@ -24,7 +23,7 @@ export default function Film({ src, order }: { src: string; order: number }) {
     const v = video.current;
     if (!v) return;
     const { top, end } = range.current;
-    const now = window.scrollY > top && window.scrollY < end && strips.current.some(({ leaf }) => inSight(leaf));
+    const now = window.scrollY > top && window.scrollY < end && strips.current.some(({ leaf }) => leaf.style.visibility !== "hidden");
     if (now === seen.current) return;
     seen.current = now;
     if (!now) v.pause();
@@ -33,13 +32,17 @@ export default function Film({ src, order }: { src: string; order: number }) {
 
   const paint = () => {
     const v = video.current;
-    if (!v || v.readyState < 2) return;
-    for (const { leaf, ctx, k, n, w } of strips.current) {
-      if (leaf.style.visibility === "hidden") continue;
-      const { width, height } = ctx.canvas;
+    const s = sheet.current;
+    if (!v || !s || v.readyState < 2) return;
+    const { width: W, height: H } = s.canvas;
+    s.drawImage(v, 0, 0, W, H);
+    // The reflections are too dim to need every frame.
+    const mirrors = painted.current++ % 4 === 0;
+    for (const { leaf, ctx, k, n, w, mirror } of strips.current) {
+      if (leaf.style.visibility === "hidden" || (mirror && !mirrors)) continue;
       // Windows are a pixel wider than their share, to close the seams.
-      const part = v.videoWidth / n;
-      ctx.drawImage(v, k * part, 0, (part * w) / (w - 1), v.videoHeight, 0, 0, width, height);
+      const part = W / n;
+      ctx.drawImage(s.canvas, k * part, 0, (part * w) / (w - 1), H, 0, 0, ctx.canvas.width, ctx.canvas.height);
     }
   };
 
@@ -56,20 +59,29 @@ export default function Film({ src, order }: { src: string; order: number }) {
       const top = ride.getBoundingClientRect().top + window.scrollY;
       range.current = { top: top - window.innerHeight, end: top + ride.offsetHeight };
       const leaves = Array.from(panel.querySelectorAll<HTMLElement>(".slice"));
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      sheet.current ??= document.createElement("canvas").getContext("2d", { alpha: false });
+      if (sheet.current) {
+        const { canvas } = sheet.current;
+        const W = Math.min(1152, Math.round(panel.offsetWidth * dpr));
+        const H = Math.round((W * 10) / 16);
+        if (canvas.width !== W || canvas.height !== H) Object.assign(canvas, { width: W, height: H });
+      }
+      painted.current = 0;
       strips.current = leaves.flatMap((leaf, k) =>
         Array.from(leaf.querySelectorAll("canvas")).flatMap((c) => {
           const w = c.offsetWidth;
           const ctx = w > 1 && c.getContext("2d", { alpha: false });
           if (!ctx) return [];
-          // The reflection is dim and small in the eye: half the detail will do.
-          const res = Math.min(window.devicePixelRatio || 1, 2) * (c.dataset.film === "mirror" ? 0.5 : 1);
+          const mirror = c.dataset.film === "mirror";
+          const res = dpr * (mirror ? 0.4 : 1);
           const W = Math.round(w * res);
           const H = Math.round(c.offsetHeight * res);
           if (c.width !== W || c.height !== H) {
             c.width = W;
             c.height = H;
           }
-          return [{ leaf, ctx, k, n: leaves.length, w }];
+          return [{ leaf, ctx, k, n: leaves.length, w, mirror }];
         }),
       );
       paint();

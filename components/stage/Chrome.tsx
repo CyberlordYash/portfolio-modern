@@ -30,20 +30,32 @@ export const go = (id: string) => (e?: React.MouseEvent) => {
    the diagonal. It's hidden from assistive tech and the tab order. */
 export function Masthead({ ghost = false, away = false }: { ghost?: boolean; /** Not on the homepage: links lead back to it. */ away?: boolean }) {
   const [open, setOpen] = useState(false);
+  const [shown, setShown] = useState(false); // stays a moment longer, to leave gracefully
   const tab = ghost ? -1 : undefined;
 
   useEffect(() => {
     if (!open) return;
     lockScroll(true);
-    document.documentElement.dataset.menu = ""; // the board steps aside
+    setShown(true);
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
     window.addEventListener("keydown", onKey);
     return () => {
       lockScroll(false);
-      delete document.documentElement.dataset.menu;
       window.removeEventListener("keydown", onKey);
     };
   }, [open]);
+
+  const menu = open || shown;
+  useEffect(() => {
+    if (!menu) return;
+    document.documentElement.dataset.menu = ""; // the board steps aside
+    return () => void delete document.documentElement.dataset.menu;
+  }, [menu]);
+  useEffect(() => {
+    if (open || !shown) return;
+    const t = setTimeout(() => setShown(false), 230);
+    return () => clearTimeout(t);
+  }, [open, shown]);
 
   const Tag = ghost ? "div" : "header";
   const Anchor = away ? Link : "a";
@@ -111,8 +123,8 @@ export function Masthead({ ghost = false, away = false }: { ghost?: boolean; /**
         </button>
       </div>
 
-      {open && !ghost && (
-        <div className="menu" data-lenis-prevent>
+      {menu && !ghost && (
+        <div className="menu" data-shut={!open || undefined} data-lenis-prevent>
           <ul>
             {NAV.map((n, i) => (
               <li key={n.id} style={{ animationDelay: `${i * 45}ms` }}>
@@ -165,8 +177,8 @@ export function Strip({ until }: { until: string }) {
         Distributed systems · Performance engineering · Cloud native infra<span> · Backend architecture</span>
       </span>
       <span className="strip__end">
-        <span style={{ opacity: top ? 0 : 1 }}>Open to work</span>
-        <span className="strip__box" style={{ opacity: top ? 1 : 0 }}>
+        <span data-on={!top || undefined}>Open to work</span>
+        <span className="strip__box" data-on={top || undefined}>
           <i />
           Open to remote lead roles and eval contracts
         </span>

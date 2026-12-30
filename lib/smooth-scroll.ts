@@ -9,9 +9,11 @@ export const setLenis = (l: Lenis | null) => {
   lenis = l;
 };
 
-/* Expo-out: fast departure, long settle — matches the reveal curve. */
-export const SCROLL_EASE = (t: number) =>
-  t === 1 ? 1 : 1 - Math.pow(2, -10 * t);
+/* Gathers speed, then a long settle. */
+export const SCROLL_EASE = (t: number) => (t * t) / (t * t + 0.35 * Math.pow(1 - t, 3));
+
+/** Seconds: further takes longer, though never in proportion. */
+const timeFor = (px: number) => Math.min(2.4, 1 + Math.sqrt(Math.abs(px) / window.innerHeight) * 0.3);
 
 export function scrollToTarget(
   target: string | HTMLElement | number,
@@ -24,10 +26,11 @@ export function scrollToTarget(
   if (el == null) return;
 
   if (lenis) {
+    const to = typeof el === "number" ? el : el.getBoundingClientRect().top + window.scrollY;
     lenis.scrollTo(el, {
       offset: opts.offset ?? 0,
       immediate: opts.immediate,
-      duration: 1.5,
+      duration: timeFor(to - window.scrollY),
       easing: SCROLL_EASE,
     });
     return;

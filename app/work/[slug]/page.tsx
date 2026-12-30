@@ -6,6 +6,7 @@ import "./case.css";
 import { Figure } from "@/components/case/Figures";
 import CaseIndex from "@/components/case/CaseIndex";
 import { Masthead } from "@/components/stage/Chrome";
+import Rise from "@/components/stage/Rise";
 import { Sound } from "@/components/stage/Sound";
 import { EMAIL, JOBS } from "@/data/portfolio";
 import { CASES } from "@/data/work";
@@ -45,6 +46,7 @@ export default function CasePage({ params }: Props) {
       <div className="ground" aria-hidden />
       <Masthead away />
       <Sound />
+      <Rise />
 
       <header id="home" className="case__top">
         <p className="case__line cap">
@@ -55,8 +57,8 @@ export default function CasePage({ params }: Props) {
             {job.app.cta}
           </a>
         </p>
-        <h1 className="tint">{job.company}</h1>
-        <dl className="case__facts cap">
+        <h1 className="tint" data-rise>{job.company}</h1>
+        <dl className="case__facts cap" data-rise>
           {[
             ["Role", job.role.replace(" · ", " ")],
             ["Product", c.product],
@@ -69,7 +71,7 @@ export default function CasePage({ params }: Props) {
             </div>
           ))}
         </dl>
-        <picture className="case__hero">
+        <picture className="case__hero" data-rise>
           <source media="(max-width: 899px)" srcSet={`/work/${c.slug}-m.webp`} />
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={`/work/${c.slug}-d.webp`} alt="" decoding="sync" />
@@ -79,8 +81,8 @@ export default function CasePage({ params }: Props) {
       <div className="case__body grid4">
         <aside>
           <div className="case__side">
-            <p className="case__name">{job.short}</p>
-            <p className="case__about">
+            <p className="case__name" data-rise>{job.short}</p>
+            <p className="case__about" data-rise>
               {c.lead} {c.about}
             </p>
             <CaseIndex items={c.sections.map((s) => ({ id: s.id, label: s.nav }))} />
@@ -99,11 +101,11 @@ export default function CasePage({ params }: Props) {
                 </span>
                 <span className="cap--dim">{job.short}</span>
               </p>
-              <h2>
+              <h2 data-rise>
                 {s.title} <span>{s.sub}</span>
               </h2>
               {s.shot && (
-                <figure>
+                <figure data-rise>
                   <picture>
                     <source media="(max-width: 600px)" srcSet={`/work/${c.slug}-${s.id}-m.webp`} width={780} height={780} />
                     {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -113,7 +115,7 @@ export default function CasePage({ params }: Props) {
                 </figure>
               )}
               {s.fig && (
-                <figure>
+                <figure data-rise>
                   <Figure fig={s.fig} slug={c.slug} alt={s.caption ?? s.nav} />
                   <figcaption className="cap cap--dim">{s.caption}</figcaption>
                 </figure>
@@ -124,7 +126,7 @@ export default function CasePage({ params }: Props) {
                   ["What I did", s.work],
                   ["Optimising for", s.goal],
                 ].map(([k, v]) => (
-                  <div key={k}>
+                  <div key={k} data-rise>
                     <dt className="cap">{k}</dt>
                     <dd>{v}</dd>
                   </div>
@@ -137,7 +139,7 @@ export default function CasePage({ params }: Props) {
       </div>
 
       <footer className="case__end">
-        <Link href={`/work/${next.slug}`} className="case__next">
+        <Link href={`/work/${next.slug}`} className="case__next" data-rise>
           <span className="cap">Next</span>
           <span className="tint" style={{ "--tint": JOBS[next.job].tint } as React.CSSProperties}>
             {JOBS[next.job].company} →

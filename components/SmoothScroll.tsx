@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { ReactLenis, type LenisRef } from "lenis/react";
 import { cancelFrame, frame } from "framer-motion";
 import "lenis/dist/lenis.css";
-import { setLenis } from "@/lib/smooth-scroll";
+import { pump } from "@/lib/frame-loop";
+import { SCROLL_EASE, setLenis } from "@/lib/smooth-scroll";
 
 /* ══════════════════════════════════════════════════════════════════
    SMOOTH SCROLL
@@ -14,10 +15,9 @@ import { setLenis } from "@/lib/smooth-scroll";
    anchors keep working.
 
    Its RAF is driven from Framer Motion's frame loop rather than its
-   own. With two independent loops, scroll-linked MotionValues
-   (hero conversion, parallax) could read the scroll position one frame
-   late, which shows up as a faint shimmer on anything pinned. One
-   loop: Lenis writes scrollTop, then Framer reads it, same frame.
+   own, and everything that follows the scroll is drawn straight after
+   it by `pump`. With separate loops those would be a frame late, which
+   shows up as a faint shimmer on anything pinned.
 ══════════════════════════════════════════════════════════════════ */
 
 export default function SmoothScroll({
@@ -41,9 +41,11 @@ export default function SmoothScroll({
        on the ref after its re-render, so it's resolved lazily here. */
     const update = (data: { timestamp: number }) => {
       const l = ref.current?.lenis;
-      if (!l) return;
-      setLenis(l);
-      l.raf(data.timestamp);
+      if (l) {
+        setLenis(l);
+        l.raf(data.timestamp);
+      }
+      pump(data.timestamp);
     };
     frame.update(update, true);
     return () => {
@@ -65,7 +67,7 @@ export default function SmoothScroll({
         // Touch already has native inertia; doubling it feels broken.
         syncTouch: false,
         // Plain `<a href="#id">` links get the same eased glide.
-        anchors: { duration: 1.5 },
+        anchors: { duration: 1.5, easing: SCROLL_EASE },
         // A new page starts still, at its top.
         stopInertiaOnNavigate: true,
       }}
